@@ -1053,6 +1053,7 @@ export function MessageTimeline(props: {
                 part={part()}
                 message={message()}
                 showAssistantCopyPartID={isProgress ? null : assistantCopyPartID(row().userMessageID)}
+                smoothReply={props.generalChat && !isProgress}
                 turnDurationMs={turnDurationMs(row().userMessageID)}
                 useV2Actions={settings.general.newLayoutDesigns()}
                 defaultOpen={defaultOpen()}

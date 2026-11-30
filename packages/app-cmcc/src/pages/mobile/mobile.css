@@ -241,6 +241,7 @@
 }
 .di-mobile-turn p { margin: 0; }
 .di-mobile-turn header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }
+.di-mobile-reply-part + .di-mobile-reply-part { margin-top: 10px; }
 .di-mobile-process { margin-bottom: 10px; padding-bottom: 9px; border-bottom: 1px solid #e6e7ea; color: #636c77; font-size: 12px; }
 .di-mobile-process summary { display: list-item; width: fit-content; cursor: pointer; }
 .di-mobile-process p { margin: 6px 0 0; white-space: pre-wrap; }

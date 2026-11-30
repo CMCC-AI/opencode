@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 import { homeDirectory, homeSession, setupHomePage } from "./home-fixture"
 import { QUICK_PRESETS_BY_TEAM } from "../../src/utils/quick-presets"
+import { checkBurst, observeReplyPaints, replyBurst } from "./reply-pacing.fixture"
 
 test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, locale: "zh-CN" })
 
@@ -10,7 +11,7 @@ const research = "deepinsight/deepinsight-team-lead"
 const quickResearch = "deepinsight/deepinsight-quick"
 const lens = "deeplens/deeplens-quick"
 
-async function setup(page: Page, options: { skills?: boolean; vision?: boolean } = {}) {
+async function setup(page: Page, options: { skills?: boolean; vision?: boolean; incrementalReply?: true | string[] } = {}) {
   await setupHomePage(page, { models: true, teams: true, vision: options.vision })
   const now = Date.now()
   const sessions: (typeof homeSession & { metadata?: Record<string, string> })[] = [
@@ -31,6 +32,7 @@ async function setup(page: Page, options: { skills?: boolean; vision?: boolean }
     agents: [] as string[], researchWrites: [] as string[], strangers: [] as string[], uploads: [] as string[],
     promptRequests: [] as Array<{ system?: string; model: { modelID: string }; parts: Array<{ type: string; mime?: string; url?: string }> }>,
     queries: [] as Array<{ agentType: string; query: string }>,
+    replySteps: [] as Array<() => void>,
     failDelete: false,
   }
   const events: object[] = []
@@ -112,20 +114,50 @@ async function setup(page: Page, options: { skills?: boolean; vision?: boolean }
     }
     const assistant = {
       id: `${user.id}_answer`, role: "assistant", parentID: user.id, sessionID: id,
-      time: { created: Date.now(), completed: Date.now() }, agent: body.agent,
-      modelID: body.model.modelID, providerID: body.model.providerID, finish: "stop",
+      time: { created: Date.now(), completed: options.incrementalReply ? undefined : Date.now() }, agent: body.agent,
+      modelID: body.model.modelID, providerID: body.model.providerID, finish: options.incrementalReply ? undefined : "stop",
     }
-    const part = { id: `${assistant.id}_text`, type: "text", messageID: assistant.id, sessionID: id, text: "这是手机端流式回复测试。" }
+    const part = {
+      id: `${assistant.id}_text`, type: "text", messageID: assistant.id, sessionID: id,
+      text: options.incrementalReply ? "" : "这是手机端流式回复测试。",
+    }
+    const progress = options.incrementalReply ? ["整理问题", "归纳重点"].map((text, index) => {
+      const info = { ...assistant, id: `${user.id}_${index}`, finish: "tool-calls", time: { created: now, completed: now } }
+      return { info, parts: [{ id: `${info.id}_reasoning`, type: "reasoning", messageID: info.id, sessionID: id, text }] }
+    }) : []
     messages.set(id, [
       ...(messages.get(id) ?? []),
       { info: user, parts: body.parts.map((item: object) => ({ ...item, messageID: user.id, sessionID: id })) },
+      ...progress,
       { info: assistant, parts: [part] },
     ])
+    for (const entry of progress) {
+      events.push({ type: "message.updated", properties: { info: entry.info } })
+      for (const part of entry.parts) events.push({ type: "message.part.updated", properties: { part } })
+    }
     events.push(
       { type: "message.updated", properties: { info: assistant } },
-      { type: "message.part.updated", properties: { part } },
-      { type: "session.status", properties: { sessionID: id, status: { type: "idle" } } },
+      { type: "message.part.updated", properties: { part: { ...part } } },
+      { type: "session.status", properties: { sessionID: id, status: { type: options.incrementalReply ? "busy" : "idle" } } },
     )
+    if (options.incrementalReply) {
+      for (const delta of Array.isArray(options.incrementalReply) ? options.incrementalReply : ["这是手机端", "流式回复测试。"]) {
+        captured.replySteps.push(() => {
+          part.text += delta
+          events.push({ type: "message.part.delta", properties: {
+            sessionID: id, messageID: assistant.id, partID: part.id, field: "text", delta,
+          } })
+        })
+      }
+      captured.replySteps.push(() => {
+        assistant.time.completed = Date.now()
+        assistant.finish = "stop"
+        events.push(
+          { type: "message.updated", properties: { info: assistant } },
+          { type: "session.status", properties: { sessionID: id, status: { type: "idle" } } },
+        )
+      })
+    }
   })
   await page.route("**/api/dockapi/history?*", (route) => route.fulfill({ json: { code: 200, data: [graph] } }))
   await page.route("**/api/dockapi/general-deepinsight/**", (route) => {
@@ -140,6 +172,54 @@ async function setup(page: Page, options: { skills?: boolean; vision?: boolean }
 }
 
 const menu = (page: Page) => page.getByRole("button", { name: "打开导航" })
+
+test("mobile paces live reply bursts including the final batch", async ({ page }) => {
+  const calls = await setup(page, { incrementalReply: [replyBurst, replyBurst] })
+  await observeReplyPaints(page, '.di-mobile-turn[data-speaker="assistant"] [data-component="markdown"]')
+  await page.goto("/mobile")
+  await page.getByRole("textbox", { name: "请输入您想知道的内容" }).fill("分批回复")
+  await page.getByRole("button", { name: "发送", exact: true }).click()
+  await expect(page.locator(".di-mobile-process summary")).toHaveCount(2)
+  await expect(page.getByText("正在回复…", { exact: true })).toBeVisible()
+  calls.replySteps.shift()!()
+  await checkBurst(page, 448, true)
+  calls.replySteps.shift()!()
+  calls.replySteps.shift()!()
+  await checkBurst(page, 896, true)
+  await page.reload()
+  await checkBurst(page, 896, "history")
+})
+
+test("mobile shows one assistant avatar per question and renders text before the reply completes", async ({ page }) => {
+  const calls = await setup(page, { incrementalReply: true })
+  await page.goto("/mobile")
+  const input = page.getByRole("textbox", { name: "请输入您想知道的内容" })
+  const send = page.getByRole("button", { name: "发送", exact: true })
+  const progress = page.locator(".di-mobile-process summary")
+  const answer = page.getByText("这是手机端流式回复测试。", { exact: true })
+  for (const round of [1, 2]) {
+    await input.fill(`第 ${round} 问`)
+    await send.click()
+    await expect(progress).toHaveCount(round * 2)
+    await expect(page.getByText("正在回复…", { exact: true })).toBeVisible()
+    calls.replySteps.shift()!()
+    await expect(page.getByText("这是手机端", { exact: true })).toBeVisible()
+    await expect(answer).toHaveCount(round - 1)
+    calls.replySteps.shift()!()
+    await expect(answer).toHaveCount(round)
+    calls.replySteps.shift()!()
+    await expect(page.getByText("正在回复…", { exact: true })).toHaveCount(0)
+  }
+
+  await expect(page.locator('.di-mobile-turn[data-speaker="user"]')).toHaveCount(2)
+  const replies = page.locator('.di-mobile-turn[data-speaker="assistant"]')
+  await expect(replies).toHaveCount(2)
+  await expect(replies.locator("header img")).toHaveCount(2)
+  for (const reply of await replies.all()) {
+    await expect(reply.locator("summary")).toHaveCount(2)
+    await expect(reply.getByText("这是手机端流式回复测试。", { exact: true })).toBeVisible()
+  }
+})
 
 test("mobile design, supported assistants and mutually exclusive finance selections", async ({ page }, info) => {
   const calls = await setup(page)

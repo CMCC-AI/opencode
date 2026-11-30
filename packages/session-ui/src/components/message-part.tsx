@@ -45,6 +45,7 @@ import { ToolErrorCard } from "./tool-error-card"
 import { Checkbox } from "@opencode-ai/ui/checkbox"
 import { DiffChanges } from "@opencode-ai/ui/diff-changes"
 import { Markdown } from "./markdown"
+import { ReplyMarkdown } from "./reply-markdown"
 import { ImagePreview } from "@opencode-ai/ui/image-preview"
 import { getDirectory as _getDirectory, getFilename } from "@opencode-ai/core/util/path"
 import { checksum } from "@opencode-ai/core/util/encode"
@@ -177,6 +178,7 @@ export type UserActions = {
 export interface MessagePartProps {
   part: PartType
   message: MessageType
+  smoothReply?: boolean
   hideDetails?: boolean
   defaultOpen?: boolean
   toolOpen?: boolean
@@ -1336,6 +1338,7 @@ export function Part(props: MessagePartProps) {
         virtualizeDiff={props.virtualizeDiff}
         onContentRendered={props.onContentRendered}
         showAssistantCopyPartID={props.showAssistantCopyPartID}
+        smoothReply={props.smoothReply}
         turnDurationMs={props.turnDurationMs}
         useV2Actions={props.useV2Actions}
       />
@@ -1612,8 +1615,12 @@ PART_MAPPING["text"] = function TextPartDisplay(props) {
     <Show when={text()}>
       <div data-component="text-part" data-timeline-part-id={part().id}>
         <div data-slot="text-part-body">
-          <Show when={streaming()} fallback={<Markdown text={text()} cacheKey={part().id} streaming={false} />}>
-            <PacedMarkdown text={text()} cacheKey={part().id} streaming={streaming()} />
+          <Show when={props.smoothReply} fallback={
+            <Show when={streaming()} fallback={<Markdown text={text()} cacheKey={part().id} streaming={false} />}>
+              <PacedMarkdown text={text()} cacheKey={part().id} streaming={streaming()} />
+            </Show>
+          }>
+            <ReplyMarkdown text={text()} cacheKey={part().id} streaming={streaming()} interrupted={interrupted()} />
           </Show>
         </div>
         <Show when={showCopy()}>

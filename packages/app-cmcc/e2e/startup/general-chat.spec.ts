@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { setupGeneralChat } from "./general-chat.fixture"
+import { checkBurst, observeReplyPaints, replyBurst } from "./reply-pacing.fixture"
 
 test.use({ locale: "zh-CN" })
 const baseline = process.env.CMCC_CHAT_BASELINE === "1"
@@ -145,6 +146,39 @@ test("code copy and wide table scrolling keep the conversation within its panel"
   expect(await scroll.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
   expect(data.errors).toEqual([])
 })
+
+for (const reduced of [false, true]) {
+  test(`PC paces live reply bursts, reduced motion: ${reduced}`, async ({ page, baseURL }) => {
+    await page.emulateMedia({ reducedMotion: reduced ? "reduce" : "no-preference" })
+    const data = await setupGeneralChat(page, { turns: 1, running: true })
+    const answer = data.messages.at(-1)!
+    const part = answer.parts.find((p) => p.type === "text")
+    if (!part || !("text" in part)) throw new Error("Missing answer text")
+    answer.parts.splice(0, answer.parts.length, part)
+    part.text = ""
+    const completed = { ...answer.info.time }
+    Object.assign(answer.info.time, { completed: undefined })
+    await observeReplyPaints(page, '[data-timeline-part-id="answer-0-text"] [data-component="markdown"]')
+    await page.goto(data.href(baseURL!))
+    await expect(page.locator('[data-component="session-composer"]')).toBeVisible()
+    const delta = { type: "message.part.delta", properties: {
+      sessionID: data.session.id, messageID: answer.info.id, partID: part.id, field: "text", delta: replyBurst,
+    } }
+    data.events.push(
+      { type: "message.updated", properties: { info: { ...answer.info, finish: undefined, time: { created: 1001 } } } },
+      { type: "message.part.updated", properties: { part: { ...part } } },
+      delta,
+    )
+    await checkBurst(page, 448, !reduced)
+    Object.assign(answer.info.time, completed)
+    data.events.push(delta, { type: "message.updated", properties: { info: answer.info } })
+    await checkBurst(page, 896, !reduced)
+
+    part.text = replyBurst + replyBurst
+    await page.reload()
+    await checkBurst(page, 896, "history")
+  })
+}
 
 test("streaming preserves manual scroll position and the stop button still aborts", async ({ page, baseURL }) => {
   const data = await setupGeneralChat(page, { turns: 3, running: true })
