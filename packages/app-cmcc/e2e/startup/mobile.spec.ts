@@ -10,6 +10,15 @@ const quickQA = "deeptrading/deeptrading-lite-quick"
 const research = "deepinsight/deepinsight-team-lead"
 const quickResearch = "deepinsight/deepinsight-quick"
 const lens = "deeplens/deeplens-quick"
+const deepHistory = [
+  ["deeptrading", "deeptrading/deeptrading-team-lead", "财经专家团", "DeepTrading 报告页签"],
+  ["shoppers-pro", "shoppers-pro/shoppers-pro-team-lead", "推荐专家团", "推荐报告页签"],
+  ["deepinspect", "deepinspect/deepinspect-team-lead", "巡察专家团", "DeepInspect 报告页签"],
+  ["zhengqi-visit-intel", "zhengqi-visit-intel/zhengqi-visit-intel-team-lead", "政企专家团", "政企报告页签"],
+  ["deepgeo", "deepgeo/deepgeo-team-lead", "位置专家团", "位置分析报告页签"],
+  ["ai-for-science-team", "ai-for-science-team/ai-for-science-team-team-lead", "科研专家团", "AI for Science 结果页签"],
+  ["mstock", "build", "多股对比", "多股对比报告页签"],
+] as const
 
 async function setup(page: Page, options: { skills?: boolean; vision?: boolean; incrementalReply?: true | string[] } = {}) {
   await setupHomePage(page, { models: true, teams: true, vision: options.vision })
@@ -17,7 +26,10 @@ async function setup(page: Page, options: { skills?: boolean; vision?: boolean; 
   const sessions: (typeof homeSession & { metadata?: Record<string, string> })[] = [
     { ...homeSession, id: "ses_mobile_chat", title: "手机通用历史", agent: "build" },
     { ...homeSession, id: "ses_mobile_finance", title: "财经快速历史", agent: finance },
-    { ...homeSession, id: "ses_mobile_expert", title: "不支持的财经专家团", agent: "deeptrading/deeptrading-team-lead" },
+    ...deepHistory.map(([id, agent, title]) => ({
+      ...homeSession, id: `ses_mobile_${id}`, title, agent,
+      ...(id === "mstock" ? { metadata: { cmccArtifactDirectory: `${homeDirectory}/runs/multi-stock` } } : {}),
+    })),
     { ...homeSession, id: "ses_mobile_research", title: "OpenCode 深度研究", agent: research },
   ].map((session, i) => ({ ...session, time: { created: now - 60_000, updated: now - i * 1000 } }))
   const graph = {
@@ -49,15 +61,18 @@ async function setup(page: Page, options: { skills?: boolean; vision?: boolean; 
   })
   await page.route("**/file?*", (route) => {
     const path = new URL(route.request().url()).searchParams.get("path")
-    const files = captured.agents.at(-1) === quickResearch ? ["10-requirements.md", "50-report.md"] : ["finance-report.md"]
+    const files = path === "runs/multi-stock" ? ["20-comparison-report.md"]
+      : captured.agents.at(-1) === quickResearch ? ["10-requirements.md", "50-report.md"] : ["finance-report.md"]
     return route.fulfill({ json: path?.startsWith("runs/") ? files.map((name) => ({
       path: `${path}/${name}`, name, type: "file", ignored: false,
     })) : [] })
   })
-  await page.route("**/file/download?*", (route) => route.fulfill({ contentType: "text/markdown", body: "# 财经测试报告" }))
+  await page.route("**/file/download?*", (route) => route.fulfill({
+    contentType: "application/octet-stream", body: Buffer.from("# 财经测试报告"),
+  }))
   const binding = (session: typeof sessions[number], includeInfo = false) => ({
     id: `business-${session.id}`, directoryPath: homeDirectory,
-    agentType: session.agent.split("/")[1] ? session.agent.split("/")[0] : "deepinsight",
+    agentType: session.id === "ses_mobile_mstock" ? "mstock" : session.agent.split("/")[1] ? session.agent.split("/")[0] : "deepinsight",
     query: session.title, title: session.title, openCodeSessionId: session.id,
     openCodeSession: includeInfo ? session : null, openCodeStatus: null,
     createdAt: new Date(session.time.created).toISOString(), updatedAt: new Date(session.time.updated).toISOString(),
@@ -283,7 +298,7 @@ test("mobile history shares ownership and deletion, and opens both research sour
   const nav = page.getByRole("dialog", { name: "导航" })
   await expect(nav.getByText(/DeepLens/)).toHaveCount(0)
   await expect(nav.getByText("财经快速历史")).toBeVisible()
-  await expect(nav.getByText("不支持的财经专家团")).toHaveCount(0)
+  await expect(nav.getByText("财经专家团", { exact: true })).toBeVisible()
   await expect(nav.getByText("OpenCode 深度研究")).toBeVisible()
   await page.screenshot({ path: info.outputPath("mobile-navigation.png") })
   await nav.getByText("OpenCode 深度研究").click()
@@ -310,6 +325,32 @@ test("mobile history shares ownership and deletion, and opens both research sour
   await page.goto("/mobile/history/opencode/ses_unknown_owner")
   await expect(page.getByText("该历史记录不可用")).toBeVisible()
   expect(calls.strangers).toEqual([])
+})
+
+test("mobile opens each deep expert and multi-stock history in its own read-only view", async ({ page }) => {
+  const calls = await setup(page)
+  await page.goto("/mobile")
+  for (const [id, , title, panel] of deepHistory) {
+    await menu(page).click()
+    await page.getByRole("dialog", { name: "导航" }).getByText(title, { exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`/mobile/history/opencode/ses_mobile_${id}$`))
+    await expect(page.getByRole("button", { name: "研究内容" })).toHaveAttribute("aria-pressed", "true")
+    await page.getByRole("button", { name: "研究结果" }).click()
+    const results = page.getByRole("navigation", { name: panel, exact: true })
+    await expect(results).toBeVisible()
+    await results.getByRole("button", { name: "文件", exact: true }).click()
+    if (id === "mstock") {
+      await expect(page.getByText("20-comparison-report.md", { exact: true }).first()).toBeVisible()
+      const downloading = page.waitForEvent("download")
+      await page.getByRole("button", { name: "下载", exact: true }).first().click()
+      expect((await downloading).suggestedFilename()).toBe("20-comparison-report.md")
+    }
+    await expect(page.getByRole("button", { name: "做同款" })).toHaveCount(0)
+    await expect(page.getByRole("textbox")).toHaveCount(0)
+  }
+  expect(calls.agents).toEqual([])
+  expect(calls.queries).toEqual([])
+  expect(calls.researchWrites).toEqual([])
 })
 
 for (const [name, agent] of [["灵犀", "build"], ["AI+推荐", "shoppers-pro/shoppers-pro-quick"]]) {

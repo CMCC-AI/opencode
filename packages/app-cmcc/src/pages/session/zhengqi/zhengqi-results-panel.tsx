@@ -22,7 +22,7 @@ const TABS: Array<{ id: ZhengqiTab; label: string }> = [
   { id: "visual", label: "可视化报告" },
 ]
 
-export function ZhengqiResultsPanel(props: { onCreateSame?: () => void } = {}) {
+export function ZhengqiResultsPanel(props: { onCreateSame?: () => void; readOnly?: boolean } = {}) {
   const context = useZhengqiWorkbench()
   const dockapi = useDockApi()
   const server = useServer()
@@ -149,7 +149,7 @@ export function ZhengqiResultsPanel(props: { onCreateSame?: () => void } = {}) {
           stage={replayStageLabel(context.replay.stage())}
           progress={context.replay.progress()}
           onReplay={toggleReplay}
-          onCreateSame={createSame}
+          onCreateSame={props.readOnly ? undefined : createSame}
         />
       </Show>
     </div>

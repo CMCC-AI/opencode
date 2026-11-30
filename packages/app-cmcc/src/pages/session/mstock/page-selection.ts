@@ -21,6 +21,6 @@ export function mstockMention(messages: readonly Message[], parts: Record<string
         (parts[first.id] ?? []).some((part) => part.type === "agent" && part.name === MSTOCK_LEAD_AGENT)))
   )
 }
-export function shouldUseMstockPage(session: Session | undefined, agentType?: string, mentioned = false) {
+export function shouldUseMstockPage(session: Partial<Session> | undefined, agentType?: string, mentioned = false) {
   return !session?.parentID && (agentType === "mstock" || session?.agent === MSTOCK_LEAD_AGENT || mentioned)
 }

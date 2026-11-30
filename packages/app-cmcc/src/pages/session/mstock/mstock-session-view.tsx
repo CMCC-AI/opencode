@@ -6,7 +6,7 @@ import { AgentAvatar, StatusBadge } from "../deeptrading/deeptrading-session-vie
 import { mstockAvatar, mstockTeamAvatar } from "./avatars"
 import { useMstockWorkbench } from "./workbench-context"
 
-export function MstockSessionView() {
+export function MstockSessionView(props: { readOnly?: boolean } = {}) {
   const context = useMstockWorkbench()
   let scroller: HTMLDivElement | undefined
   const selected = createMemo(() => {
@@ -78,7 +78,7 @@ export function MstockSessionView() {
                       </div>
                       <Show
                         when={
-                          item().id !== "overview" &&
+                          !props.readOnly && item().id !== "overview" &&
                           "sessionId" in item() &&
                           item().sessionId &&
                           item().status === "failed"

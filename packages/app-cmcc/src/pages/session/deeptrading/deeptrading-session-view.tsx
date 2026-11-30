@@ -12,7 +12,7 @@ const STATUS_LABEL: Record<AgentNodeStatus, string> = {
   failed: "异常",
 }
 
-export function DeepTradingSessionView() {
+export function DeepTradingSessionView(props: { readOnly?: boolean } = {}) {
   const context = useDeepTradingWorkbench()
   let scroller: HTMLDivElement | undefined
   const selected = createMemo(() => {
@@ -84,7 +84,7 @@ export function DeepTradingSessionView() {
                       </div>
                       <Show
                         when={
-                          item().id !== "overview" &&
+                          !props.readOnly && item().id !== "overview" &&
                           "sessionId" in item() &&
                           item().sessionId &&
                           item().status === "failed"

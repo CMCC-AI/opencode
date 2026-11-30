@@ -26,7 +26,7 @@ const TABS: Array<{ id: DeepTradingTab; label: string }> = [
   { id: "visual", label: "可视化报告" },
 ]
 
-export function DeepTradingResultsPanel() {
+export function DeepTradingResultsPanel(props: { readOnly?: boolean } = {}) {
   const context = useDeepTradingWorkbench()
   const dockapi = useDockApi()
   const server = useServer()
@@ -167,7 +167,7 @@ export function DeepTradingResultsPanel() {
           stage={replayStageLabel(context.replay.stage())}
           progress={context.replay.progress()}
           onReplay={toggleReplay}
-          onCreateSame={createSame}
+          onCreateSame={props.readOnly ? undefined : createSame}
         />
       </Show>
     </div>

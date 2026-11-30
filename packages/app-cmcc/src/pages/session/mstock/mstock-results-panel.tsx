@@ -17,7 +17,7 @@ const TABS: Array<{ id: MstockTab; label: string }> = [
   { id: "visual", label: "可视化报告" },
 ]
 
-export function MstockResultsPanel(props: { onCreateSame?: () => void } = {}) {
+export function MstockResultsPanel(props: { onCreateSame?: () => void; readOnly?: boolean } = {}) {
   const context = useMstockWorkbench()
   const navigate = useNavigate()
   const [state, setState] = createStore({ active: "team" as MstockTab, manualReplayTab: false })
@@ -118,7 +118,7 @@ export function MstockResultsPanel(props: { onCreateSame?: () => void } = {}) {
           stage={replayStageLabel(context.replay.stage())}
           progress={context.replay.progress()}
           onReplay={toggleReplay}
-          onCreateSame={createSame}
+          onCreateSame={props.readOnly ? undefined : createSame}
         />
       </Show>
     </div>

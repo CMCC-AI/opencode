@@ -19,7 +19,8 @@ export const mobileAssistants = {
 export const mobileAgents: MobileAgents = {
   finance: { id: finance.id, quick: mobileAssistants.finance.agent, analysis: financeAnalysisAgent },
   shopping: { id: shopping.id, quick: mobileAssistants.shopping.agent },
-  research: { id: research.id, quick: researchQuick, lead: research.leadAgent },
+  research: { id: research.id, quick: researchQuick },
+  teams: CMCC_TEAM_EXPERTS,
   lens,
 }
 
