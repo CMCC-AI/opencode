@@ -81,12 +81,11 @@ export const CMCC_PROFESSIONAL_DATABASES: CmccProfessionalDatabase[] = [
 ]
 
 type CmccPromptActionMenuProps = {
-  researchMode?: "quick" | "deep"
+  researchMode?: "quick" | "medium" | "deep"
   onAttach: () => void
   onFolder: () => void
   onExpert: (expert: TeamExpert) => void
   selectedExpert?: string
-  onSkills: () => void
   onKnowledge?: () => void
   onProfessionalDatabases: () => void
 }
@@ -102,7 +101,6 @@ export const CmccPromptActionMenu: Component<CmccPromptActionMenuProps> = (props
     <Show when={!props.researchMode}>
     <PromptActionItem icon="archive" label="专业数据库" active onClick={props.onProfessionalDatabases} />
     <ExpertTeamMenu onSelect={props.onExpert} selected={props.selectedExpert} />
-    <PromptActionItem icon="brain" label="技能" arrow onClick={props.onSkills} />
     <Show when={props.onKnowledge}>
       {(onKnowledge) => <PromptActionItem icon="brain" label="知识库" arrow onClick={onKnowledge()} />}
     </Show>

@@ -75,7 +75,7 @@ test("login home and both sidebar entries open independent blank Deep Research d
     if (entry) await sidebar.getByRole("button", { name: entry, exact: true }).click()
     await expect(homeTeam(page)).toHaveAccessibleName("切换专家团，当前：深度研究专家团")
     await expectPageBrandBar(page, heading)
-    await expect(mode(page, "深度")).toHaveAttribute("aria-pressed", "true")
+    await expect(mode(page, "中度")).toHaveAttribute("aria-pressed", "true")
     await expect(editor(page)).toHaveText("")
     await expect(heading).toHaveCSS("font-size", "50.688px")
     expect((await composer.boundingBox())!.width).toBeCloseTo(950.4, 1)
@@ -120,7 +120,7 @@ test("login home and both sidebar entries open independent blank Deep Research d
   await expect(editor(page)).toHaveText("这个问题只属于当前草稿")
 })
 
-test("switching Quick Research to a different team reconciles files and uses that team's OpenCode lead", async ({ page }) => {
+test("switching Quick Research to a different team reconciles files and uses that team's quick lane", async ({ page }) => {
   const data = await setup(page)
   const sent: { agent: string; parts: { type: string; url?: string }[] }[] = []
   const bindings: string[] = []
@@ -159,7 +159,7 @@ test("switching Quick Research to a different team reconciles files and uses tha
   await page.getByRole("button", { name: "发送", exact: true }).click()
   await expect.poll(() => sent.length).toBe(1)
   expect(bindings).toEqual(["deeptrading"])
-  expect(sent[0].agent).toBe("deeptrading/deeptrading-team-lead")
+  expect(sent[0].agent).toBe("deeptrading/deeptrading-lite-quick")
   expect(sent[0].parts).toEqual(expect.arrayContaining([expect.objectContaining({ type: "file", url: expect.stringContaining("report.docx") })]))
   expect(data.deep).toHaveLength(1)
 })
@@ -173,6 +173,12 @@ test("industry summons keep the example prompt and use the same switchable team 
   await expect(editor(page)).not.toHaveText("")
   const example = await editor(page).innerText()
   const url = page.url()
+  // 产业洞察召唤来源的草稿：切团队保持专家档（首页来源切团队才进快速通道）
+  await selectHomeTeam(page, "Shoppers Pro 购买决策专家团")
+  const teamMode = page.getByRole("group", { name: "团队模式" })
+  await expect(teamMode.getByRole("button", { name: "专家", exact: true })).toHaveAttribute("aria-pressed", "true")
+  await expect(teamMode.getByRole("button", { name: "快速", exact: true })).toHaveAttribute("aria-pressed", "false")
+  await expect(editor(page)).toHaveText(example)
   await selectHomeTeam(page, "灵犀")
   await expect(editor(page)).toHaveText(example)
   expect(page.url()).toBe(url)
@@ -202,7 +208,7 @@ for (const width of [1440, 390]) {
       await expect(page.locator(".cmcc-home-composer-surface")).toHaveCSS("min-height", "200px")
     }
     await expectPageBrandBar(page, heading)
-    await expect(mode(page, "深度")).toHaveAttribute("aria-pressed", "true")
+    await expect(mode(page, "中度")).toHaveAttribute("aria-pressed", "true")
     await expect(page.getByRole("button", { name: "通用深度洞察", exact: true })).toHaveCount(0)
     await expect(page.getByRole("button", { name: "计划", exact: true })).toHaveCount(0)
     await expect(page.getByRole("region", { name: "精选案例" })).toHaveCount(0)

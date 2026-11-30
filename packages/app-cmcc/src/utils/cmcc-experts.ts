@@ -22,7 +22,7 @@ export type TeamExpert = {
   name: string
   description: string
   leadAgent: string
-  // 「快速」模式使用的单代理（挂 quick skill）；未配置的团队（如深度研究）不显示快速/专家切换
+  // 「快速」模式使用的单代理（挂 quick skill）；深度研究团队的 quickAgent 即研究首页的「中度」档
   quickAgent?: string
   // 快速模式的轻量通道单代理（挂轻量 skill）；仅部分团队（如财经）提供
   liteQuickAgent?: string
@@ -42,6 +42,7 @@ export const CMCC_EXPERTS: CmccExpert[] = [
     description:
       "证据驱动深度研究团队：材料深挖、内外混合与公开信息三模式研究，经反思核验交付可追溯的 Markdown/HTML/PDF 研究报告。",
     leadAgent: "deepinsight/deepinsight-team-lead",
+    quickAgent: "deepinsight/deepinsight-quick",
     defaultPrompt: "深度研究 2026 年中国低空经济的发展趋势与产业格局",
     tags: ["深度研究", "证据溯源", "研究报告"],
     examples: [

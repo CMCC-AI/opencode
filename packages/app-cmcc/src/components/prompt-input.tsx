@@ -1026,13 +1026,6 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
     command.trigger(cmd.id, "slash")
   }
 
-  const openSkillCommands = () => {
-    setPlainPrompt("/")
-    slashOnInput("")
-    setStore("popover", "slash")
-    setActions("panel", "skills")
-  }
-
   const openProfessionalDatabases = () => {
     closePopover()
     setActions("panel", "database")
@@ -1933,7 +1926,6 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
           }}
           onExpert={selectExpertTeam}
           selectedExpert={props.selectedExpertAgent}
-          onSkills={openSkillCommands}
           onKnowledge={newSession() ? openKnowledge : undefined}
           onProfessionalDatabases={openProfessionalDatabases}
         />
@@ -2215,9 +2207,9 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
                 </div>
                 <Show when={props.research?.mode && props.research}>
                   {(research) => <div class="home-agent-control" role="group" aria-label="研究模式">
-                    <For each={["quick", "deep"] as const}>{(mode) => <button type="button" aria-pressed={research().mode === mode}
+                    <For each={["quick", "medium", "deep"] as const}>{(mode) => <button type="button" aria-pressed={research().mode === mode}
                       disabled={research().pending || uploadStatus.pending > 0}
-                      onClick={() => research().changeMode(mode)}>{mode === "quick" ? "快速" : "深度"}</button>}</For>
+                      onClick={() => research().changeMode(mode)}>{mode === "quick" ? "快速" : mode === "medium" ? "中度" : "深度"}</button>}</For>
                   </div>}
                 </Show>
                 <Show when={!props.research?.mode && newSession() && teamQuickToggle()}>

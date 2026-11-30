@@ -789,7 +789,7 @@ function CmccDefaultRoute() {
     started = true
     const existing = tabs.store.findLast(
       (tab) => tab.type === "draft" && tab.server === server.key && tab.directory === directory &&
-        tab.homeTeamPicker && tab.expertID === CMCC_DEFAULT_RESEARCH_EXPERT.id && tab.researchMode === "deep",
+        tab.homeTeamPicker && tab.expertID === CMCC_DEFAULT_RESEARCH_EXPERT.id && tab.researchMode === "medium",
     )
     if (existing) {
       tabs.select(existing)
@@ -799,7 +799,9 @@ function CmccDefaultRoute() {
     if (!artifactDirectory) return
     tabs.newDraft({
       server: server.key, directory, artifactDirectory, homeTeamPicker: true,
-      expertID: CMCC_DEFAULT_RESEARCH_EXPERT.id, agent: CMCC_DEFAULT_RESEARCH_EXPERT.leadAgent, researchMode: "deep",
+      expertID: CMCC_DEFAULT_RESEARCH_EXPERT.id,
+      agent: CMCC_DEFAULT_RESEARCH_EXPERT.quickAgent ?? CMCC_DEFAULT_RESEARCH_EXPERT.leadAgent,
+      researchMode: "medium",
     })
     cmccRememberConversationWorkspace(directory)
     server.projects.touch(directory)

@@ -90,6 +90,20 @@ describe("research attachment adaptation", () => {
       value.dispose()
     }
   })
+  test("medium accepts folders and shares the deep receipt without re-uploading", async () => {
+    const value = setup()
+    try {
+      await value.add(new File(["text"], "data.txt"), "folder/data.txt")
+      value.setMode("medium")
+      expect(await value.controller.prepareAll()).toBe(true)
+      expect(value.controller.items()[0].referenceUrl).toContain("attachment:")
+      value.setMode("deep")
+      expect(await value.controller.prepareAll()).toBe(true)
+      expect(value.counts()).toEqual({ uploads: 1, quickUploads: 0 })
+    } finally {
+      value.dispose()
+    }
+  })
   test("keeps incompatible folders and blocks quick submission without uploading", async () => {
     const value = setup()
     try {
@@ -162,6 +176,7 @@ describe("research attachment adaptation", () => {
       research: { size: 31 * 1024 * 1024, modified: 0 },
     }
     expect(researchAttachmentIssue(item, "quick", [item])).toBe("")
+    expect(researchAttachmentIssue(item, "medium", [item])).toContain("30 MB")
     expect(researchAttachmentIssue(item, "deep", [item])).toContain("30 MB")
     expect(researchAttachmentIssue(item, "quick", [item, { ...item, id: "2" }])).toContain("重名")
     expect(researchAttachmentIssue({ ...item, filename: "photo.png" }, "quick", [])).toContain("不支持")
