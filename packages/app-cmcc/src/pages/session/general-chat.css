@@ -7,6 +7,9 @@
   --text-interactive-base: #2563b9;
   --cmcc-side-accent: #3566a3;
   --cmcc-side-tint: #edf4ff;
+  --cmcc-process-surface: #f5f5f6;
+  --cmcc-process-border: #e5e5e7;
+  --cmcc-process-muted: #66686e;
   background: #f6f9ff;
   color: #243551;
 }
@@ -146,7 +149,7 @@
 
 .cmcc-chat-progress {
   min-width: 0;
-  color: #66686e;
+  color: var(--cmcc-process-muted);
 }
 
 .cmcc-chat-progress-toggle {
@@ -177,13 +180,13 @@
   gap: 8px;
   margin: 4px 0 8px;
   padding-inline-start: 12px;
-  border-inline-start: 1px solid #e5e5e7;
+  border-inline-start: 1px solid var(--cmcc-process-border);
   overflow-wrap: anywhere;
 }
 
 .cmcc-general-chat .cmcc-chat-progress :is(.tool-collapsible, [data-component="context-tool-group"]) {
-  border-color: #e5e5e7;
-  background: #f5f5f6;
+  border-color: var(--cmcc-process-border);
+  background: var(--cmcc-process-surface);
 }
 
 .cmcc-general-chat .cmcc-chat-progress [data-component="tool-trigger"] {
@@ -196,13 +199,74 @@
   [data-slot="basic-tool-tool-subtitle"],
   [data-component="markdown"]
 ) {
-  color: #66686e;
+  color: var(--cmcc-process-muted);
 }
 
 .cmcc-general-chat .cmcc-chat-progress [data-component="reasoning-part"] {
   padding: 0;
   border: 0;
   background: transparent;
+}
+
+.cmcc-general-chat [data-answered-question] {
+  --answer-gutter: 16px;
+  --answer-ink: #383a40;
+
+  .tool-collapsible {
+    gap: 0;
+    border-color: var(--cmcc-process-border);
+    background: var(--cmcc-process-surface);
+  }
+
+  [data-slot="collapsible-trigger"] {
+    height: auto;
+    background: #f2f2f3;
+    cursor: pointer;
+  }
+
+  [data-slot="collapsible-trigger"]:is(:hover, :focus-visible) {
+    background: #ebebed;
+  }
+
+  [data-component="tool-trigger"] {
+    justify-content: space-between;
+    padding: 8px var(--answer-gutter);
+  }
+
+  [data-slot="collapsible-arrow"] { opacity: 1; }
+  [data-slot="collapsible-arrow-icon"],
+  [data-slot="basic-tool-tool-subtitle"],
+  [data-slot="question-text"] { color: var(--cmcc-process-muted); }
+
+  [data-slot="basic-tool-tool-title"] {
+    color: var(--answer-ink);
+    font-weight: 600;
+  }
+
+  [data-component="question-answers"] {
+    gap: 0;
+    padding: 0 var(--answer-gutter);
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="question-answer-item"] {
+    gap: 4px;
+    padding: 10px 0;
+    font-size: 13px;
+    line-height: 20px;
+  }
+
+  [data-slot="question-answer-item"] + [data-slot="question-answer-item"] {
+    border-block-start: 1px solid var(--cmcc-process-border);
+  }
+
+  [data-slot="answer-text"] {
+    color: var(--answer-ink);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 22px;
+    white-space: pre-wrap;
+  }
 }
 
 .cmcc-general-chat [data-component="session-composer"] {

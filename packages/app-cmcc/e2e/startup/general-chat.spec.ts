@@ -270,6 +270,52 @@ test("tool records retain details and the right panel stays usable", async ({ pa
   expect(data.errors).toEqual([])
 })
 
+test("answered questions keep the process palette, aligned rows and folding", async ({ page, baseURL }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const data = await setupGeneralChat(page, { agentType: "shoppers-pro", agent: "shoppers-pro/shoppers-pro-quick", turns: 1 })
+  const tool = data.messages.at(-1)!.parts.find((part) => part.type === "tool")
+  if (!tool || !("state" in tool) || !tool.state) throw new Error("Missing fixture tool")
+  const questions = ["这台相机主要在什么场景下使用？", "预算大概在哪个区间？", "你偏好的机身形态？"]
+  const answers = [["自己日常记录"], ["6000–12000"], ["越轻越好", "希望旅行时便于随身携带。".repeat(12)]]
+  Object.assign(tool, {
+    tool: "question",
+    state: { ...tool.state, input: { questions: questions.map((question) => ({ question, header: question, options: [] })) }, metadata: { answers } },
+  })
+  await page.goto(data.href(baseURL!))
+  const card = page.locator("[data-answered-question] .tool-collapsible")
+  const trigger = card.getByRole("button")
+  const title = trigger.locator('[data-slot="basic-tool-tool-title"]')
+  const body = card.locator('[data-component="question-answers"]')
+  const prompts = body.locator('[data-slot="question-text"]')
+  const values = body.locator('[data-slot="answer-text"]')
+  await expect(trigger).toHaveAttribute("aria-expanded", "true")
+  await expect(prompts).toHaveText(questions)
+  await expect(values).toHaveText(answers.map((value) => value.join(", ")))
+  await expect(card).toHaveCSS("background-color", "rgb(245, 245, 246)")
+  await expect(prompts.first()).toHaveCSS("color", "rgb(102, 104, 110)")
+  await expect(values.first()).toHaveCSS("color", "rgb(56, 58, 64)")
+  await expect(prompts.first()).toHaveCSS("font-size", "13px")
+  await expect(values.first()).toHaveCSS("font-size", "14px")
+  await expect(values.first()).toHaveCSS("font-weight", "500")
+  expect((await title.boundingBox())!.x).toBeCloseTo((await prompts.first().boundingBox())!.x, 0)
+  expect((await values.first().boundingBox())!.x).toBeCloseTo((await card.boundingBox())!.x + 17, 0)
+  expect(await body.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await card.screenshot({ path: info.outputPath("answered-questions.png") })
+  await trigger.click()
+  await expect(body).toBeHidden()
+  await expect(card).toHaveCSS("background-color", "rgb(245, 245, 246)")
+  await trigger.press("Enter")
+  await expect(values.last()).toBeVisible()
+  data.events.push({ type: "question.asked", properties: {
+    id: "pending-camera", sessionID: data.session.id,
+    questions: [{ header: "镜头", question: "需要可换镜头吗？", options: [{ label: "需要", description: "可换镜头" }] }],
+  } })
+  const pending = page.locator('[data-component="dock-prompt"][data-kind="question"]')
+  await expect(pending.getByRole("radio", { name: /需要/ })).toBeVisible()
+  await expect(pending.locator("[data-answered-question]")).toHaveCount(0)
+  expect(data.errors).toEqual([])
+})
+
 test("desktop classic conversations fold the process, not the final answer", async ({ page, baseURL }, info) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const data = await setupGeneralChat(page, { turns: 1 })
