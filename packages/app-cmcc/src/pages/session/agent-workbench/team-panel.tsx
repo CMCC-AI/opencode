@@ -1,6 +1,7 @@
 import { createMediaQuery } from "@solid-primitives/media"
-import { createEffect, onCleanup, type JSX } from "solid-js"
+import { createEffect, onCleanup, useContext, type JSX } from "solid-js"
 import { createStore } from "solid-js/store"
+import { MobileHistoryContext } from "./mobile-history-context"
 import "./team-panel.css"
 
 function limits(height: number) {
@@ -22,6 +23,16 @@ export function WorkbenchTeamPanel(props: {
   stacked?: boolean
   dagMinHeight?: number
 }) {
+  const frame = "min-h-0 flex-1 overflow-hidden rounded-[8px] border border-[#dfe4ed] bg-white"
+  if (useContext(MobileHistoryContext)) {
+    return (
+      <div data-workbench-team-panel class={`${frame} grid grid-rows-[minmax(0,1fr)_auto]`}>
+        {props.dag}
+        {props.progress}
+      </div>
+    )
+  }
+
   const desktop = createMediaQuery("(min-width: 768px)")
   const [split, setSplit] = createStore({ available: 0, current: 0, ratio: undefined as number | undefined })
   let panel!: HTMLDivElement
@@ -59,7 +70,7 @@ export function WorkbenchTeamPanel(props: {
       ref={panel}
       data-workbench-team-panel
       data-team-panel-sized={resized() ? "" : undefined}
-      class="min-h-0 flex-1 overflow-hidden rounded-[8px] border border-[#dfe4ed] bg-white"
+      class={frame}
       classList={{
         "workbench-team-grid grid": !props.stacked,
         "workbench-team-stack flex flex-col": props.stacked,

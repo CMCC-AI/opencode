@@ -13,7 +13,7 @@ export const mobileAssistants = {
   deepinsight: { name: "深度洞察", agent: researchQuick, expertID: research.id },
   finance: { name: "财经专家", agent: finance.liteQuickAgent!, expertID: finance.id },
   shopping: { name: "AI+推荐", agent: shopping.quickAgent!, expertID: shopping.id },
-  deeplens: { name: "DeepLens 拍照即懂", agent: lens.quick, expertID: lens.id },
+  deeplens: { name: "拍照即懂", agent: lens.quick, expertID: lens.id },
 } as const satisfies Record<MobileAssistant, { name: string; agent?: string; expertID?: string }>
 
 export const mobileAgents: MobileAgents = {

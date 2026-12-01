@@ -20,7 +20,7 @@ const deepHistory = [
   ["mstock", "build", "多股对比", "多股对比报告页签"],
 ] as const
 
-async function setup(page: Page, options: { skills?: boolean; vision?: boolean; incrementalReply?: true | string[] } = {}) {
+async function setup(page: Page, options: { skills?: boolean; vision?: boolean; incrementalReply?: true | string[]; completedResearch?: boolean } = {}) {
   await setupHomePage(page, { models: true, teams: true, vision: options.vision })
   const now = Date.now()
   const sessions: (typeof homeSession & { metadata?: Record<string, string> })[] = [
@@ -34,7 +34,7 @@ async function setup(page: Page, options: { skills?: boolean; vision?: boolean; 
   ].map((session, i) => ({ ...session, time: { created: now - 60_000, updated: now - i * 1000 } }))
   const graph = {
     id: "ses_mobile_research", sourceId: "ses_mobile_research", source: "langgraph", productType: "general-deepinsight",
-    title: "LangGraph 深度研究", query: "只读历史", status: "interrupted",
+    title: "LangGraph 深度研究", query: "只读历史", status: options.completedResearch ? "completed" : "interrupted",
     createdAt: new Date(now).toISOString(), updatedAt: new Date(now).toISOString(),
     elapsedSeconds: 15, tokenCount: null, sourcesCount: null, reportLength: null,
     capabilities: { open: true, rename: false, delete: true },
@@ -188,6 +188,18 @@ async function setup(page: Page, options: { skills?: boolean; vision?: boolean; 
 
 const menu = (page: Page) => page.getByRole("button", { name: "打开导航" })
 
+async function expectCompactTeam(page: Page) {
+  const panel = page.locator("[data-workbench-team-panel]")
+  await expect(panel.getByText("分析流程：", { exact: true })).toBeVisible()
+  await expect(panel.getByText("详情信息", { exact: true })).toHaveCount(0)
+  await expect(panel.locator('[role="separator"]')).toHaveCount(0)
+  await expect(page.locator(".workbench-replay-anchor")).toHaveCount(0)
+  expect(await panel.evaluate((el) => {
+    const bottom = el.lastElementChild!.getBoundingClientRect().bottom
+    return Math.abs(el.getBoundingClientRect().bottom - bottom)
+  })).toBeLessThanOrEqual(2)
+}
+
 test("mobile paces live reply bursts including the final batch", async ({ page }) => {
   const calls = await setup(page, { incrementalReply: [replyBurst, replyBurst] })
   await observeReplyPaints(page, '.di-mobile-turn[data-speaker="assistant"] [data-component="markdown"]')
@@ -236,6 +248,31 @@ test("mobile shows one assistant avatar per question and renders text before the
   }
 })
 
+test("mobile conversation keeps readable text and message gutters on narrow screens", async ({ page }, info) => {
+  const question = "请比较几种不同情况，并分别说明判断依据。"
+  const answer = "先分别列出已知条件，再比较不同情况下的判断依据。".repeat(4)
+  const calls = await setup(page, { incrementalReply: [answer] })
+  await page.goto("/mobile")
+  await page.getByRole("textbox", { name: "请输入您想知道的内容" }).fill(question)
+  await page.getByRole("button", { name: "发送", exact: true }).click()
+  const messages = page.locator(".di-mobile-messages")
+  await expect(messages.getByRole("status")).toHaveCSS("font-size", "14px")
+  const process = messages.locator("details").first()
+  await process.locator("summary").click()
+  await expect(process.locator("p")).toHaveCSS("font-size", "14px")
+  await expect(messages.locator("header")).toHaveCSS("font-size", "14px")
+  calls.replySteps.shift()!()
+  calls.replySteps.shift()!()
+  await expect(messages.getByText(question, { exact: true })).toHaveCSS("font-size", "16px")
+  await expect(messages.getByText(answer, { exact: true })).toHaveCSS("font-size", "16px")
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 812 })
+    await expect(messages).toHaveCSS("padding", "18px 18px 24px")
+    expect(await messages.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await page.screenshot({ path: info.outputPath(`conversation-spacing-${width}.png`) })
+  }
+})
+
 test("mobile design, supported assistants and mutually exclusive finance selections", async ({ page }, info) => {
   const calls = await setup(page)
   await page.goto("/mobile")
@@ -256,6 +293,12 @@ test("mobile design, supported assistants and mutually exclusive finance selecti
   await page.getByRole("menuitem", { name: "财经专家" }).click()
   const quick = page.getByRole("button", { name: "快速问答" })
   await expect(quick).toHaveAttribute("aria-pressed", "true")
+  await expect(quick).toHaveCSS("width", "88px")
+  await expect(quick).toHaveCSS("height", "24px")
+  const categoryPill = page.locator(".di-mobile-finance-modes label")
+  await expect(categoryPill).toHaveCSS("width", "104px")
+  await expect(categoryPill).toHaveCSS("height", "24px")
+  await page.locator(".di-mobile-finance").screenshot({ path: info.outputPath("finance-quick.png") })
   const category = page.getByRole("combobox", { name: "财经分析分类" })
   await category.selectOption(QUICK_PRESETS_BY_TEAM.deeptrading.groups.find((entry) => entry.label === "行业分析")!.id)
   await expect(quick).toHaveAttribute("aria-pressed", "false")
@@ -268,6 +311,18 @@ test("mobile design, supported assistants and mutually exclusive finance selecti
   await page.screenshot({ path: info.outputPath("mobile-finance.png") })
   await page.setViewportSize({ width: 320, height: 568 })
   expect(await page.locator(".di-mobile").evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(320)
+  const items = page.getByRole("group", { name: "财经分析小类" })
+  expect(await items.getByRole("button").evaluateAll((buttons) =>
+    new Set(buttons.map((button) => button.getBoundingClientRect().top)).size)).toBe(1)
+  const row = (await items.boundingBox())!
+  expect((await model.boundingBox())!.y).toBeGreaterThanOrEqual(row.y + row.height)
+  await category.selectOption("stock")
+  await expect(categoryPill).toContainText("股票诊断")
+  await expect(items.getByRole("button", { name: "诊股报告" })).toBeVisible()
+  await quick.click()
+  await expect(items).toHaveCount(0)
+  await expect(quick).toHaveAttribute("aria-pressed", "true")
+  await category.selectOption("industry")
   await page.setViewportSize({ width: 375, height: 812 })
   await input.fill("分析一次")
   await page.locator('input[type="file"][accept]').setInputFiles({
@@ -296,14 +351,20 @@ test("mobile history shares ownership and deletion, and opens both research sour
   await page.goto("/mobile")
   await menu(page).click()
   const nav = page.getByRole("dialog", { name: "导航" })
-  await expect(nav.getByText(/DeepLens/)).toHaveCount(0)
+  await expect(nav.getByText(/DeepLens|拍照即懂/)).toHaveCount(0)
   await expect(nav.getByText("财经快速历史")).toBeVisible()
   await expect(nav.getByText("财经专家团", { exact: true })).toBeVisible()
   await expect(nav.getByText("OpenCode 深度研究")).toBeVisible()
   await page.screenshot({ path: info.outputPath("mobile-navigation.png") })
+  const close = nav.getByRole("button", { name: "关闭导航" })
+  await expect(close.locator("svg")).toHaveCSS("width", "16px")
+  await close.click()
+  await expect(nav).toBeHidden()
+  await menu(page).click()
   await nav.getByText("OpenCode 深度研究").click()
   await expect(page.getByRole("button", { name: "研究结果" })).toBeVisible()
   await page.getByRole("button", { name: "研究结果" }).click()
+  await expectCompactTeam(page)
   await expect(page.getByRole("button", { name: "做同款" })).toHaveCount(0)
   await expect(page.getByRole("textbox")).toHaveCount(0)
   await menu(page).click()
@@ -327,6 +388,14 @@ test("mobile history shares ownership and deletion, and opens both research sour
   expect(calls.strangers).toEqual([])
 })
 
+test("completed mobile LangGraph reports remain readable without the replay toolbar", async ({ page }) => {
+  await setup(page, { completedResearch: true })
+  await page.goto("/mobile/history/langgraph/ses_mobile_research")
+  await page.getByRole("button", { name: "研究结果" }).click()
+  await expect(page.getByRole("button", { name: "查看思考过程" })).toBeVisible()
+  await expect(page.locator(".workbench-replay-anchor")).toHaveCount(0)
+})
+
 test("mobile opens each deep expert and multi-stock history in its own read-only view", async ({ page }) => {
   const calls = await setup(page)
   await page.goto("/mobile")
@@ -338,6 +407,7 @@ test("mobile opens each deep expert and multi-stock history in its own read-only
     await page.getByRole("button", { name: "研究结果" }).click()
     const results = page.getByRole("navigation", { name: panel, exact: true })
     await expect(results).toBeVisible()
+    await expectCompactTeam(page)
     await results.getByRole("button", { name: "文件", exact: true }).click()
     if (id === "mstock") {
       await expect(page.getByText("20-comparison-report.md", { exact: true }).first()).toBeVisible()
@@ -371,9 +441,18 @@ for (const [name, agent] of [["灵犀", "build"], ["AI+推荐", "shoppers-pro/sh
 
 test("DeepLens accepts an image-only first message and keeps its agent for follow-ups", async ({ page }) => {
   const calls = await setup(page, { skills: true, vision: true })
+  await page.setViewportSize({ width: 320, height: 568 })
   await page.goto("/mobile")
   await page.getByRole("button", { name: "选择助手" }).click()
-  await page.getByRole("menuitem", { name: "DeepLens 拍照即懂" }).click()
+  const lensOption = page.getByRole("menuitem", { name: "拍照即懂", exact: true })
+  await expect(lensOption.locator(".di-mobile-lens-avatar")).toBeVisible()
+  await lensOption.click()
+  await expect(page.getByRole("button", { name: "选择助手" })).toHaveText("拍照即懂")
+  const greeting = page.locator(".di-mobile-greeting")
+  await expect(greeting.getByText("您好，我是")).toHaveCSS("font-size", "14px")
+  await expect(greeting.getByRole("heading")).toHaveCSS("font-size", "28px")
+  await expect(greeting.locator("p")).toHaveCSS("font-size", "14px")
+  expect(await greeting.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   const input = page.getByRole("textbox", { name: "上传图片开始解读" })
   await input.fill("先检查空图片状态")
   await expect(page.getByText("请先添加图片")).toBeVisible()

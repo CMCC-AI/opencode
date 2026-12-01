@@ -5,14 +5,19 @@ import { useServerSync } from "@/context/server-sync"
 import { showToast } from "@/utils/toast"
 import { ResearchResultView } from "../general-deepinsight/result-view"
 import { RESEARCH_API, type ResearchDetail } from "../general-deepinsight/model"
+import { MobileHistoryContext } from "../session/agent-workbench/mobile-history-context"
 import { downloadMobileBlob } from "./conversation"
 import { workbenches, type MobileWorkbench } from "./workbenches"
 import "../general-deepinsight/research.css"
 
 export default function MobileResearchHistory(props: { workbench?: MobileWorkbench; id: string }) {
-  return <Show when={props.workbench} fallback={<LangGraphHistory id={props.id} />}>
-    {(kind) => <OpenCodeHistory id={props.id} workbench={kind()} />}
-  </Show>
+  return (
+    <MobileHistoryContext.Provider value={true}>
+      <Show when={props.workbench} fallback={<LangGraphHistory id={props.id} />}>
+        {(kind) => <OpenCodeHistory id={props.id} workbench={kind()} />}
+      </Show>
+    </MobileHistoryContext.Provider>
+  )
 }
 
 function OpenCodeHistory(props: { id: string; workbench: MobileWorkbench }) {

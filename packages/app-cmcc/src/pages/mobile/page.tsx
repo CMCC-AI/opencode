@@ -211,7 +211,7 @@ export default function MobilePage() {
           <div class="di-mobile-nav-brand">
             <img src="/brand/mobileai-horizontal.svg" alt="移动智能" />
             <strong>深度洞察</strong>
-            <button type="button" aria-label="关闭导航" onClick={() => drawer.close()}><Icon name="close" /></button>
+            <button type="button" aria-label="关闭导航" onClick={() => drawer.close()}><Icon name="chevron-left" size="small" /></button>
           </div>
           <button type="button" class="di-mobile-nav-new" onClick={newChat}>
             <svg aria-hidden="true"><use href={`${sidebarIcons}#new-chat`} /></svg>新对话

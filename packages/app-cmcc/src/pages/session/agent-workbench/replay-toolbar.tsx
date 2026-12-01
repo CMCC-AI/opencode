@@ -1,5 +1,6 @@
 import { Icon } from "@opencode-ai/ui/icon"
-import { createSignal, Show } from "solid-js"
+import { createSignal, Show, useContext } from "solid-js"
+import { MobileHistoryContext } from "./mobile-history-context"
 import "./results-panel.css"
 
 const ACTION_CLASS =
@@ -16,6 +17,7 @@ export function WorkbenchReplayToolbar(props: {
   onReplay: () => void
   onCreateSame?: () => void
 }) {
+  if (useContext(MobileHistoryContext)) return null
   const [collapsed, setCollapsed] = createSignal(false)
   const toggleLabel = () => (collapsed() ? "展开操作条" : "收起操作条")
   return (
