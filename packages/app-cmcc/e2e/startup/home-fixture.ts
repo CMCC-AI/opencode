@@ -56,7 +56,7 @@ function provider(id: string, name: string, modelName: string) {
 
 export async function setupHomePage(
   page: Page,
-  options: { models?: boolean; history?: boolean; free?: boolean; duplicateModels?: boolean; bailian?: boolean; teams?: boolean; vision?: boolean } = {},
+  options: { models?: boolean; history?: boolean; free?: boolean; duplicateModels?: boolean; bailian?: boolean; teams?: boolean; vision?: boolean; jiutian?: boolean } = {},
 ) {
   await page.addInitScript(() => {
     if (window !== window.top) return
@@ -105,6 +105,14 @@ export async function setupHomePage(
       capabilities: { input: { image: true }, toolcall: true },
     }
     providers[0].models[vision.id] = vision
+  }
+  if (options.jiutian && options.models && !options.free) {
+    providers[2].models.jt236b = {
+      id: "jt236b",
+      name: "Jiutian-236B",
+      limit: { context: 200000 },
+      cost: { input: 0, output: 0 },
+    }
   }
   if (options.bailian && options.models && !options.free) {
     providers[0].name = "阿里云百炼"

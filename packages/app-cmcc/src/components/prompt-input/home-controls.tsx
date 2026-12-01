@@ -1,12 +1,12 @@
 import { Popover } from "@kobalte/core/popover"
 import { DropdownMenu } from "@opencode-ai/ui/dropdown-menu"
 import { Icon } from "@opencode-ai/ui/icon"
-import { ProviderIcon } from "@opencode-ai/ui/provider-icon"
 import { Tag } from "@opencode-ai/ui/tag"
 import { For, Show, createMemo, type JSX, type ParentProps } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useLocal } from "@/context/local"
 import { modelSelectorCategory, modelSelectorGroups, modelSelectorItems, modelSelectorKey } from "../model-selector"
+import { ModelSelectorIcon } from "../model-selector-icon"
 import "./home-controls.css"
 
 export function HomeActionsPopover(
@@ -100,7 +100,7 @@ export function HomeModelControl(props: {
         style={props.style}
         title={current()?.name ?? "选择模型"}
       >
-        <ProviderIcon
+        <ModelSelectorIcon
           id={current() ? modelSelectorCategory(current()!).icon : "synthetic"}
           class="size-4 shrink-0"
         />
@@ -140,7 +140,7 @@ export function HomeModelControl(props: {
                       group.models.some((model) => modelSelectorKey(model) === currentKey()) ? "" : undefined
                     }
                   >
-                    <ProviderIcon id={group.icon} class="size-[18px] shrink-0" />
+                    <ModelSelectorIcon id={group.icon} class="size-[18px] shrink-0" />
                     <span class="min-w-0 flex-1 truncate">{group.name}</span>
                     <Icon name="chevron-right" class="size-3.5 shrink-0" />
                   </DropdownMenu.SubTrigger>
