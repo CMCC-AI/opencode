@@ -6,7 +6,7 @@ import { AgentAvatar, StatusBadge } from "../deeptrading/deeptrading-session-vie
 import { zhengqiAvatar, zhengqiTeamAvatar } from "./config"
 import { useZhengqiWorkbench } from "./workbench-context"
 
-export function ZhengqiSessionView() {
+export function ZhengqiSessionView(props: { readOnly?: boolean } = {}) {
   const context = useZhengqiWorkbench()
   let scroller: HTMLDivElement | undefined
   const selected = createMemo(() => {
@@ -78,7 +78,7 @@ export function ZhengqiSessionView() {
                       </div>
                       <Show
                         when={
-                          item().id !== "overview" &&
+                          !props.readOnly && item().id !== "overview" &&
                           "sessionId" in item() &&
                           item().sessionId &&
                           item().status === "failed"

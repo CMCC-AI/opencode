@@ -13,14 +13,22 @@ export const homeSession = {
   time: { created: 1, updated: 1 },
 }
 
-const teamLeads = [
+const teamAgents = [
   "deepinsight/deepinsight-team-lead",
+  "deepinsight/deepinsight-quick",
   "deeptrading/deeptrading-team-lead",
+  "deeptrading/deeptrading-quick",
+  "deeptrading/deeptrading-lite-quick",
   "shoppers-pro/shoppers-pro-team-lead",
+  "shoppers-pro/shoppers-pro-quick",
   "deepinspect/deepinspect-team-lead",
+  "deepinspect/deepinspect-quick",
   "zhengqi-visit-intel/zhengqi-visit-intel-team-lead",
+  "zhengqi-visit-intel/zhengqi-visit-intel-quick",
   "deepgeo/deepgeo-team-lead",
+  "deepgeo/deepgeo-quick",
   "ai-for-science-team/ai-for-science-team-team-lead",
+  "ai-for-science-team/ai-for-science-team-quick",
 ]
 
 export const homeTeam = (page: Page) => page.getByRole("button", { name: /^切换专家团，当前：/ })
@@ -135,7 +143,7 @@ export async function setupHomePage(
           mode: "primary",
           model: options.bailian ? { providerID: "alibaba-cn", modelID: "glm-5.2" } : undefined,
         },
-        ...(options.teams ? teamLeads.map((name) => ({ name, mode: "primary" })) : []),
+        ...(options.teams ? teamAgents.map((name) => ({ name, mode: "primary" })) : []),
       ],
     }),
   )

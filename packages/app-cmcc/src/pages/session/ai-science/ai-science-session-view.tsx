@@ -6,7 +6,7 @@ import { AgentAvatar, StatusBadge } from "../deeptrading/deeptrading-session-vie
 import { aiScienceAvatar, aiScienceTeamAvatar } from "./config"
 import { useAiScienceWorkbench } from "./workbench-context"
 
-export function AiScienceSessionView() {
+export function AiScienceSessionView(props: { readOnly?: boolean } = {}) {
   const context = useAiScienceWorkbench()
   let scroller: HTMLDivElement | undefined
   const selected = createMemo(() => {
@@ -78,7 +78,7 @@ export function AiScienceSessionView() {
                       </div>
                       <Show
                         when={
-                          item().id !== "overview" &&
+                          !props.readOnly && item().id !== "overview" &&
                           "sessionId" in item() &&
                           item().sessionId &&
                           item().status === "failed"

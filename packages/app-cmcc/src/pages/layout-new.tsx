@@ -246,7 +246,7 @@ function CmccSidebar() {
 
   onCleanup(stopDrag)
 
-  // research=false 时创建灵犀通用会话草稿（无专家团），research=true 时为深度研究专家团草稿
+  // research=false 时创建灵犀通用会话草稿（无专家团），research=true 时为深度研究草稿（默认中度档，挂 deepinsight-quick）
   const openNewSession = (research = true) => {
     const current = directory()
     const artifactDirectory = cmccArtifactWorkspace(current)
@@ -255,7 +255,11 @@ function CmccSidebar() {
     tabs.newDraft({
       server: server.key, directory: current, artifactDirectory, homeTeamPicker: true,
       ...(research
-        ? { expertID: CMCC_DEFAULT_RESEARCH_EXPERT.id, agent: CMCC_DEFAULT_RESEARCH_EXPERT.leadAgent, researchMode: "deep" as const }
+        ? {
+            expertID: CMCC_DEFAULT_RESEARCH_EXPERT.id,
+            agent: CMCC_DEFAULT_RESEARCH_EXPERT.quickAgent ?? CMCC_DEFAULT_RESEARCH_EXPERT.leadAgent,
+            researchMode: "medium" as const,
+          }
         : {}),
     })
     cmccRememberConversationWorkspace(current)

@@ -6,7 +6,7 @@ import { AgentAvatar, StatusBadge } from "../deeptrading/deeptrading-session-vie
 import { deepGeoAvatar, deepGeoTeamAvatar } from "./config"
 import { useDeepGeoWorkbench } from "./workbench-context"
 
-export function DeepGeoSessionView() {
+export function DeepGeoSessionView(props: { readOnly?: boolean } = {}) {
   const context = useDeepGeoWorkbench()
   let scroller: HTMLDivElement | undefined
   const selected = createMemo(() => {
@@ -78,7 +78,7 @@ export function DeepGeoSessionView() {
                       </div>
                       <Show
                         when={
-                          item().id !== "overview" &&
+                          !props.readOnly && item().id !== "overview" &&
                           "sessionId" in item() &&
                           item().sessionId &&
                           item().status === "failed"

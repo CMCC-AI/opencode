@@ -13,13 +13,14 @@ export const mobileAssistants = {
   deepinsight: { name: "深度洞察", agent: researchQuick, expertID: research.id },
   finance: { name: "财经专家", agent: finance.liteQuickAgent!, expertID: finance.id },
   shopping: { name: "AI+推荐", agent: shopping.quickAgent!, expertID: shopping.id },
-  deeplens: { name: "DeepLens 拍照即懂", agent: lens.quick, expertID: lens.id },
+  deeplens: { name: "拍照即懂", agent: lens.quick, expertID: lens.id },
 } as const satisfies Record<MobileAssistant, { name: string; agent?: string; expertID?: string }>
 
 export const mobileAgents: MobileAgents = {
   finance: { id: finance.id, quick: mobileAssistants.finance.agent, analysis: financeAnalysisAgent },
   shopping: { id: shopping.id, quick: mobileAssistants.shopping.agent },
-  research: { id: research.id, quick: researchQuick, lead: research.leadAgent },
+  research: { id: research.id, quick: researchQuick },
+  teams: CMCC_TEAM_EXPERTS,
   lens,
 }
 

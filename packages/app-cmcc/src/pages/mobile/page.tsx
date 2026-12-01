@@ -11,6 +11,7 @@ import { useServer } from "@/context/server"
 import { useServerSync } from "@/context/server-sync"
 import { useTabs, type DraftTab } from "@/context/tabs"
 import { cmccHistoryTime } from "@/utils/cmcc-history-time"
+import { cmccHistoryProduct } from "@/utils/cmcc-history-product"
 import { cmccArtifactWorkspace } from "@/utils/cmcc-workspace"
 import { pathKey } from "@/utils/path-key"
 import { setV2Toast, ToastRegion } from "@/utils/toast"
@@ -21,6 +22,8 @@ import { mobileHistoryHref, mobileOpenCodeMode, type MobileOpenCodeMode, type Mo
 import "./mobile.css"
 
 const ResearchHistory = lazy(() => import("./research"))
+const chatMode = (mode?: MobileOpenCodeMode) => mode && "assistant" in mode ? mode : undefined
+const researchMode = (mode?: MobileOpenCodeMode) => mode && "research" in mode ? mode.research : undefined
 
 type Row = {
   id: string
@@ -114,7 +117,7 @@ export default function MobilePage() {
       updated: session.time.updated || Date.parse(binding.updatedAt),
       open: true,
       delete: true,
-      label: "research" in mode ? "深度研究" : mobileAssistants[mode.assistant].name,
+      label: "research" in mode ? cmccHistoryProduct(mode.research, session.agent)!.label : mobileAssistants[mode.assistant].name,
       session,
       mode,
     }
@@ -150,7 +153,7 @@ export default function MobilePage() {
     if (!binding) return
     const known = metadata(binding)
     const resolved = direct.error ? undefined : direct.latest
-    const session = known?.agent ? known : resolved?.id === binding.openCodeSessionId ? resolved : undefined
+    const session = !known?.agent && resolved?.id === binding.openCodeSessionId ? resolved : known
     return session ? rowForSession(binding, session) : undefined
   })
   const busy = () => (params.source === "langgraph" && langGraph.loading) || (params.source === "opencode" && direct.loading)
@@ -195,11 +198,11 @@ export default function MobilePage() {
             <div class="di-mobile-state"><p>该历史记录不可用</p><button type="button" onClick={newChat}>返回新对话</button></div>
           </Show>
         }>
-          <Show when={current()?.mode && !("research" in current()!.mode!) ? current()!.mode : undefined}
+          <Show when={chatMode(current()?.mode)}
             fallback={<Suspense fallback={<p class="di-mobile-state" role="status">正在读取研究内容…</p>}>
-              <ResearchHistory source={current()!.source} id={current()!.id} />
+              <ResearchHistory workbench={researchMode(current()?.mode)} id={current()!.id} />
             </Suspense>}>
-            {(mode) => <MobileConversation session={current()!.session} existing={mode() as Exclude<MobileOpenCodeMode, { research: true }>} />}
+            {(mode) => <MobileConversation session={current()!.session} existing={mode()} />}
           </Show>
         </Show>
       </Show>
@@ -208,7 +211,7 @@ export default function MobilePage() {
           <div class="di-mobile-nav-brand">
             <img src="/brand/mobileai-horizontal.svg" alt="移动智能" />
             <strong>深度洞察</strong>
-            <button type="button" aria-label="关闭导航" onClick={() => drawer.close()}><Icon name="close" /></button>
+            <button type="button" aria-label="关闭导航" onClick={() => drawer.close()}><Icon name="chevron-left" size="small" /></button>
           </div>
           <button type="button" class="di-mobile-nav-new" onClick={newChat}>
             <svg aria-hidden="true"><use href={`${sidebarIcons}#new-chat`} /></svg>新对话

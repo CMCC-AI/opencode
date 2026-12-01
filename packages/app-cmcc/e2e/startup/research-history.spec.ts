@@ -124,12 +124,17 @@ for (const width of [1440, 390]) {
         const style = getComputedStyle(element)
         return [style.color, style.backgroundColor, style.borderColor, style.fontSize, style.lineHeight, style.height]
       })
-    expect(await labelStyle(quick)).toEqual(await labelStyle(deep))
+    // 侧栏历史有 running 任务时每 10s 整体重载（<For> 按引用重建行节点），样式对比需容忍行重建瞬间拿到游离节点
+    await expect(async () => {
+      expect(await labelStyle(quick)).toEqual(await labelStyle(deep))
+    }).toPass()
     await expect(deep.locator('[data-slot="session-running-spinner"]')).toHaveCount(1)
     await expect(quick.locator('[data-slot="session-running-spinner"]')).toHaveCount(1)
-    expect(await quick.locator('[data-slot="session-running-spinner"]').evaluate((element) => element.outerHTML)).toBe(
-      await deep.locator('[data-slot="session-running-spinner"]').evaluate((element) => element.outerHTML),
-    )
+    await expect(async () => {
+      expect(
+        await quick.locator('[data-slot="session-running-spinner"]').evaluate((element) => element.outerHTML),
+      ).toBe(await deep.locator('[data-slot="session-running-spinner"]').evaluate((element) => element.outerHTML))
+    }).toPass()
     await expect(sidebar.locator('[data-slot="session-running-spinner"]')).toHaveCount(2)
     await expect(deep.locator('[data-slot="session-time"]')).toHaveText("2 分")
     await expect(quick.locator('[data-slot="session-time"]')).toHaveText("1 分")

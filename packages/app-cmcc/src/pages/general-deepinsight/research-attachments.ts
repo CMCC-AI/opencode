@@ -7,18 +7,21 @@ import { fileBase64 } from "@/components/prompt-input/word-documents"
 import { ATTACHMENT_UPLOAD_LIMIT } from "@opencode-ai/core/util/attachment-reference"
 import { uuid } from "@/utils/uuid"
 
-export type ResearchMode = "quick" | "deep"
+export type ResearchMode = "quick" | "medium" | "deep"
 export const RESEARCH_FILE_ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.txt,.md,.json"
+
+// 中度与深度共用产物目录存储（deep 回执，切换档位不重复上传）；快速走 dockapi 上传（quick 回执）
+const receiptChannel = (mode: ResearchMode): "quick" | "deep" => (mode === "quick" ? "quick" : "deep")
 
 export function researchAttachmentIssue(item: ImageAttachmentPart, mode: ResearchMode, items: ImageAttachmentPart[], existingOpenCode = false) {
   const meta = item.research
-  if (!meta) return mode === "deep" && existingOpenCode ? "" : "请重新选择原文件"
-  if (mode === "deep") {
+  if (!meta) return mode !== "quick" && existingOpenCode ? "" : "请重新选择原文件"
+  if (mode !== "quick") {
     if (meta.size > ATTACHMENT_UPLOAD_LIMIT) return "文件不能超过 30 MB"
-    if (item.mime === "application/octet-stream") return "深度模式不支持此文件格式"
+    if (item.mime === "application/octet-stream") return "该模式不支持此文件格式"
     return ""
   }
-  if (meta.relativePath) return "快速模式不支持文件夹，请切回深度或移除后选择单个文档"
+  if (meta.relativePath) return "快速模式不支持文件夹，请切换到深度或中度，或移除后选择单个文档"
   const ext = item.filename.split(".").at(-1)?.toLowerCase()
   if (!ext || !RESEARCH_FILE_ACCEPT.split(",").includes(`.${ext}`)) return "快速模式不支持此文件格式"
   if (meta.size === 0 || meta.size > 32 * 1024 * 1024) return "资料不能为空且单份不能超过 32 MiB"
@@ -69,10 +72,10 @@ export function createResearchAttachments(input: {
     if (!meta || !copy.research) return copy
     if (issue) return { ...copy, research: { ...meta, error: issue } }
     try {
-      if (!meta[mode]) {
+      if (!meta[receiptChannel(mode)]) {
         const file = originals.get(item.id)
         if (!file) throw new Error("缺少原文件，请重新选择后上传到当前模式")
-        if (mode === "deep") {
+        if (mode !== "quick") {
           const stored = await (storage ?? input.storage()).store(file, item.mime, meta.relativePath)
           copy.research.deep = { ...stored, mime: item.mime }
         } else {
@@ -91,7 +94,7 @@ export function createResearchAttachments(input: {
         }
       }
       check()
-      if (mode === "deep" && copy.research.deep) {
+      if (mode !== "quick" && copy.research.deep) {
         copy.referenceUrl = copy.research.deep.url
         copy.sourcePath = copy.research.deep.path
       }
@@ -140,7 +143,9 @@ export function createResearchAttachments(input: {
         const mode = input.mode()
         for (const item of items()) update(await prepare(item, mode))
         return items().every(
-          (item) => !issueFor(item, mode) && !item.research?.error && (item.research ? !!item.research[mode] : true),
+          (item) =>
+            !issueFor(item, mode) && !item.research?.error &&
+            (item.research ? !!item.research[receiptChannel(mode)] : true),
         )
       } finally {
         if (valid()) setState("pending", false)

@@ -1,45 +1,33 @@
 import { createEffect, createResource, createSignal, onCleanup, Show } from "solid-js"
+import { Dynamic } from "solid-js/web"
 import { useDockApi } from "@/context/dockapi"
 import { useServerSync } from "@/context/server-sync"
 import { showToast } from "@/utils/toast"
 import { ResearchResultView } from "../general-deepinsight/result-view"
 import { RESEARCH_API, type ResearchDetail } from "../general-deepinsight/model"
-import { DeepInsightSessionView } from "../session/deepinsight/deepinsight-session-view"
-import { DeepInsightResultsPanel } from "../session/deepinsight/deepinsight-results-panel"
-import { DeepInsightWorkbenchProvider } from "../session/deepinsight/workbench-context"
+import { MobileHistoryContext } from "../session/agent-workbench/mobile-history-context"
 import { downloadMobileBlob } from "./conversation"
-import type { MobileSource } from "./history"
+import { workbenches, type MobileWorkbench } from "./workbenches"
 import "../general-deepinsight/research.css"
 
-export default function MobileResearchHistory(props: { source: MobileSource; id: string }) {
-  return <Show when={props.source === "opencode"} fallback={<LangGraphHistory id={props.id} />}>
-    <OpenCodeHistory id={props.id} />
-  </Show>
+export default function MobileResearchHistory(props: { workbench?: MobileWorkbench; id: string }) {
+  return (
+    <MobileHistoryContext.Provider value={true}>
+      <Show when={props.workbench} fallback={<LangGraphHistory id={props.id} />}>
+        {(kind) => <OpenCodeHistory id={props.id} workbench={kind()} />}
+      </Show>
+    </MobileHistoryContext.Provider>
+  )
 }
 
-function OpenCodeHistory(props: { id: string }) {
+function OpenCodeHistory(props: { id: string; workbench: MobileWorkbench }) {
   const sync = useServerSync()
-  const [results, setResults] = createSignal(false)
   createEffect(() => {
     const id = props.id
     sync().session.pin(id)
     onCleanup(() => sync().session.unpin(id))
   })
-  return (
-    <DeepInsightWorkbenchProvider sessionID={() => props.id} active={() => true}>
-      <div class="di-mobile-research">
-        <div class="di-mobile-research-tabs" role="group" aria-label="研究详情">
-          <button type="button" aria-pressed={!results()} onClick={() => setResults(false)}>研究内容</button>
-          <button type="button" aria-pressed={results()} onClick={() => setResults(true)}>研究结果</button>
-        </div>
-        <div class="di-mobile-research-content">
-          <Show when={results()} fallback={<DeepInsightSessionView readOnly />}>
-            <DeepInsightResultsPanel readOnly />
-          </Show>
-        </div>
-      </div>
-    </DeepInsightWorkbenchProvider>
-  )
+  return <Dynamic component={workbenches[props.workbench]} id={props.id} />
 }
 
 function LangGraphHistory(props: { id: string }) {

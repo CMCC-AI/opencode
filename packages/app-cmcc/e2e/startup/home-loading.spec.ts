@@ -41,6 +41,58 @@ async function login(page: Page) {
   await page.getByRole("button", { name: "登录", exact: true }).click()
 }
 
+test("mobile login matches the portrait layout without loading the desktop artwork", async ({ page }, info) => {
+  const requests: string[] = []
+  page.on("request", (request) => requests.push(request.url()))
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto("/mobile/history/opencode/example")
+  const brand = page.getByRole("img", { name: "DeepInsight AI Assistant" })
+  await expect(brand).toBeVisible()
+  await brand.evaluate((image: HTMLImageElement) => image.decode())
+  const phone = page.getByRole("textbox", { name: "手机号" })
+  expect((await phone.boundingBox())!.y).toBeCloseTo(358, 0)
+  await expect(page.getByRole("button", { name: "去注册" })).toBeInViewport()
+  await page.screenshot({ path: info.outputPath("mobile-login-375.png") })
+  expect(requests.some((url) => url.includes("login-bg.optimized"))).toBe(false)
+  await page.getByRole("button", { name: "去注册" }).click()
+  await page.setViewportSize({ width: 320, height: 340 })
+  const password = page.getByLabel("密码", { exact: true })
+  await password.fill("example-password")
+  const submit = page.getByRole("button", { name: "注册", exact: true })
+  await submit.scrollIntoViewIfNeeded()
+  await expect(submit).toBeInViewport()
+  expect(await page.locator(".mobile-login").evaluate((el) => el.scrollWidth)).toBe(320)
+})
+
+test("mobile registration returns to login and uses the existing session flow", async ({ page }) => {
+  await setupLogin(page)
+  const phone = "13900000000"
+  const password = "example-password"
+  let registration: unknown
+  await page.route("**/api/auth/register", (route) => {
+    registration = route.request().postDataJSON()
+    return route.fulfill({ json: { code: 200, data: null } })
+  })
+  await page.route("**/api/auth/login", (route) =>
+    route.fulfill({ status: 401, json: { code: 401, message: "账号或密码错误" } }), { times: 1 })
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto("/mobile")
+  await page.getByRole("button", { name: "去注册" }).click()
+  await page.getByLabel("姓名").fill("手机测试")
+  await page.getByLabel("手机号").fill(phone)
+  await page.getByLabel("密码", { exact: true }).fill(password)
+  await page.getByRole("button", { name: "注册", exact: true }).click()
+  await expect(page.getByRole("status")).toHaveText("注册成功，请登录")
+  expect(registration).toEqual({ name: "手机测试", phone, password })
+  await expect(page.getByLabel("密码", { exact: true })).toHaveValue("")
+  await page.getByLabel("密码", { exact: true }).fill(password)
+  await page.getByRole("button", { name: "登录", exact: true }).click()
+  await expect(page.getByRole("alert")).toHaveText("账号或密码错误")
+  await page.getByRole("button", { name: "登录", exact: true }).click()
+  await expect(page.getByRole("button", { name: "打开导航" })).toBeVisible()
+  await expect(page).toHaveURL(/\/mobile(?:\?|$)/)
+})
+
 for (const width of [1440, 390]) {
   test(`homepage remains visible while its route code is loading at ${width}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 })

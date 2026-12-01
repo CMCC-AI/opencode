@@ -89,7 +89,7 @@
   align-items: center;
   gap: 5px;
   color: var(--mobile-muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .di-mobile-assistant > img,
@@ -132,7 +132,7 @@
 .di-mobile-greeting h2 {
   margin: 15px 0 16px;
   color: #061525;
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 660;
   line-height: 1.26;
   letter-spacing: 0;
@@ -142,7 +142,7 @@
   max-width: 242px;
   margin: 0;
   color: var(--mobile-muted);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.6;
 }
 
@@ -195,41 +195,83 @@
 .di-mobile .cmcc-mobile-input-icon:disabled { opacity: 0.58; }
 
 .di-mobile-finance {
-  display: grid;
-  gap: 7px;
   margin-bottom: 6px;
-  padding: 7px 8px;
   border-radius: 16px;
-  background: #f1f1f1;
-  color: #555e6a;
+  background: #f3f3f3;
+  color: #333;
   font-size: 12px;
+  line-height: 16px;
 }
-.di-mobile-finance-modes, .di-mobile-finance-items { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.di-mobile-finance-modes > button, .di-mobile-finance-modes label, .di-mobile-finance-items button {
-  min-height: 30px;
-  border-radius: 20px;
-  padding: 3px 10px;
+.di-mobile-finance-modes {
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
 }
 .di-mobile-finance-modes > button, .di-mobile-finance-modes label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0;
+  border-radius: 12px;
   background: #fff;
-  box-shadow: 0 1px 4px rgb(14 49 105 / 12%);
+  box-shadow: inset 0 0 0 1px #e5e5e5, 0 4px 4px rgb(114 111 143 / 15%);
+  font: inherit;
+  white-space: nowrap;
 }
+.di-mobile-finance-modes > button { width: 88px; }
+.di-mobile-finance-modes label { width: 104px; gap: 4px; }
+.di-mobile-finance-divider { width: 1px; height: 16px; margin: 0 7px 0 8px; background: #e7e7e7; }
 .di-mobile-finance-modes > button[aria-pressed="true"],
-.di-mobile-finance-modes label.active,
-.di-mobile-nav-new {
-  background: linear-gradient(110deg, #328eff, #1c64ea);
-  color: white;
+.di-mobile-finance-modes label.active {
+  color: #fff;
+  background: url("../../assets/mobile/finance-mode-active.svg") center / 100% 100% no-repeat;
+  box-shadow: inset 4px 4px 6px rgb(255 255 255 / 30%), 0 4px 8px rgb(35 124 255 / 24%);
 }
-.di-mobile-finance-modes label { position: relative; display: flex; align-items: center; padding: 0; }
-.di-mobile-finance-modes select { appearance: none; height: 30px; padding: 0 27px 0 12px; border-radius: 20px; background: transparent; }
-.di-mobile-finance-modes select option { color: #263343; background: white; }
-.di-mobile-finance-modes label svg { position: absolute; right: 7px; width: 14px; height: 14px; pointer-events: none; }
-.di-mobile-finance-items { justify-content: space-between; }
-.di-mobile-finance-items button[aria-pressed="true"] { background: #fff; color: #1261cb; font-weight: 600; }
+.di-mobile-finance-modes > button::before, .di-mobile-finance-modes label::before, .di-mobile-finance-modes label::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  background: #1c64ea;
+  mask: var(--finance-icon) center / contain no-repeat;
+}
+.di-mobile-finance-modes > button::before { --finance-icon: url("../../components/prompt-input/quick-preset-bolt.svg"); }
+.di-mobile-finance-modes label::before { --finance-icon: url("../../components/prompt-input/quick-preset-analysis.svg"); }
+.di-mobile-finance-modes label::after { --finance-icon: url("../../components/prompt-input/quick-preset-arrow.svg"); background: #999; }
+.di-mobile-finance-modes > button[aria-pressed="true"]::before { background: linear-gradient(#fff, #c4f7ff); }
+.di-mobile-finance-modes label.active::before, .di-mobile-finance-modes label.active::after { background: currentColor; }
+.di-mobile-finance-modes select {
+  position: absolute;
+  z-index: 1;
+  inset: -8px 0;
+  width: 100%;
+  height: 40px;
+  opacity: 0;
+  font-size: 16px;
+}
+.di-mobile-finance-modes label:has(select:focus-visible) { outline: 2px solid #344c70; outline-offset: -2px; }
+.di-mobile-finance-items {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 8px 12px;
+  box-shadow: inset 0 1px #e7e7e7;
+}
+.di-mobile-finance-items button {
+  min-width: 0;
+  min-height: 24px;
+  padding: 0;
+  border-radius: 12px;
+  color: #666;
+  font: inherit;
+}
+.di-mobile-finance-items button[aria-pressed="true"] { background: #fff; color: #333; }
 
 .di-mobile-scroll, .di-mobile-research-content { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.di-mobile-messages { display: grid; gap: 22px; padding: 12px 12px 20px; }
-.di-mobile-turn { min-width: 0; overflow-wrap: anywhere; font-size: 14px; line-height: 1.65; }
+.di-mobile-messages { display: grid; gap: 22px; padding: 18px 18px 24px; }
+.di-mobile-turn { --font-size-base: 16px; min-width: 0; overflow-wrap: anywhere; font-size: var(--font-size-base); line-height: 1.65; }
 .di-mobile-turn[data-speaker="user"] {
   justify-self: end;
   max-width: 86%;
@@ -240,8 +282,9 @@
   white-space: pre-wrap;
 }
 .di-mobile-turn p { margin: 0; }
-.di-mobile-turn header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }
-.di-mobile-process { margin-bottom: 10px; padding-bottom: 9px; border-bottom: 1px solid #e6e7ea; color: #636c77; font-size: 12px; }
+.di-mobile-turn header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 14px; }
+.di-mobile-reply-part + .di-mobile-reply-part { margin-top: 10px; }
+.di-mobile-process { margin-bottom: 10px; padding-bottom: 9px; border-bottom: 1px solid #e6e7ea; color: #636c77; font-size: 14px; }
 .di-mobile-process summary { display: list-item; width: fit-content; cursor: pointer; }
 .di-mobile-process p { margin: 6px 0 0; white-space: pre-wrap; }
 .di-mobile-turn pre, .di-mobile-turn [data-slot="markdown-table-scroll"] { max-width: 100%; overflow: auto; }
@@ -261,7 +304,7 @@
   overflow-wrap: anywhere;
 }
 .di-mobile-attachment svg, .di-mobile-download svg { flex: none; }
-.di-mobile-status { color: #636c77; font-size: 12px; }
+.di-mobile-status { color: #636c77; font-size: 14px; }
 
 .di-mobile-nav {
   position: fixed;
@@ -284,6 +327,8 @@
 .di-mobile-nav-brand button { display: grid; place-items: center; width: 34px; height: 36px; margin-left: auto; color: #6d747d; }
 .di-mobile-nav-new {
   display: flex;
+  background: linear-gradient(110deg, #328eff, #1c64ea);
+  color: white;
   min-height: 36px;
   flex: none;
   align-items: center;

@@ -1,8 +1,8 @@
-import type { Message, Session } from "@opencode-ai/sdk/v2/client"
+import type { AssistantMessage, Message, Part, Session, UserMessage } from "@opencode-ai/sdk/v2/client"
 import { createEffect, createMemo, createResource, createSignal, For, on, onCleanup, Show } from "solid-js"
 import { DropdownMenu } from "@opencode-ai/ui/dropdown-menu"
 import { Icon } from "@opencode-ai/ui/icon"
-import { Markdown } from "@opencode-ai/session-ui/markdown"
+import { ReplyMarkdown } from "@opencode-ai/session-ui/reply-markdown"
 import lingxi from "@/assets/chat/draft-lingxi.png"
 import deepinsight from "@/assets/chat/team-avatars/deepinsight.png"
 import finance from "@/assets/chat/team-avatars/deeptrading.png"
@@ -90,10 +90,18 @@ export function MobileConversation(props: {
   ], text.length)
   const selectedGroup = createMemo(() => presets.groups.find((entry) => entry.id === group()))
   const timeline = createTimelineModel({ sessionID: id, revertMessageID: () => info()?.revert?.messageID })
-  const visible = createMemo(() => {
+  const turns = createMemo(() => {
     const limit = info()?.revert?.messageID
-    return timeline.messages().filter((message) =>
-      !limit || (message.role === "user" ? message.id < limit : message.parentID < limit))
+    const groups = new Map<string, { user?: UserMessage; replies: AssistantMessage[] }>()
+    for (const message of timeline.messages()) {
+      const parent = message.role === "user" ? message.id : message.parentID
+      if (limit && parent >= limit) continue
+      const turn = groups.get(parent) ?? { replies: [] }
+      if (message.role === "user") turn.user = message
+      else turn.replies.push(message)
+      groups.set(parent, turn)
+    }
+    return groups
   })
   createEffect(on(() => timeline.lastUserMessage()?.id, () => {
     const latest = timeline.lastUserMessage()
@@ -216,7 +224,14 @@ export function MobileConversation(props: {
                   } }).catch(() => showToast({ variant: "error", title: "历史消息加载失败" }))
                 }}>加载更早消息</button>
               </Show>
-              <For each={visible()}>{(message) => <MobileMessage message={message} assistant={assistant()} />}</For>
+              <For each={[...turns().keys()]}>{(key) => <>
+                <Show when={turns().get(key)?.user}>
+                  {(message) => <article class="di-mobile-turn" data-speaker="user">
+                    <MobileMessageContent message={message()} />
+                  </article>}
+                </Show>
+                <MobileReply messages={turns().get(key)?.replies ?? []} assistant={assistant()} />
+              </>}</For>
               <Show when={working()}><p class="di-mobile-status" role="status">正在回复…</p></Show>
               <Show when={!files.error} fallback={<button class="di-mobile-history-status" type="button" onClick={() => void fileActions.refetch()}>报告列表加载失败，重试</button>}>
                 <For each={downloadFiles() ? files.latest ?? [] : []}>
@@ -237,13 +252,14 @@ export function MobileConversation(props: {
               <button type="button" aria-pressed={!group()} onClick={() => {
                 setCategory("")
                 if (presets.lite.prompt) applyPreset(presets.lite.prompt)
-              }}>快速问答</button>
+              }}>{presets.lite.label}</button>
+              <span class="di-mobile-finance-divider" aria-hidden="true" />
               <label classList={{ active: !!group() }}>
+                <span aria-hidden="true">{selectedGroup()?.label ?? "行业分析"}</span>
                 <select aria-label="财经分析分类" value={group()} onChange={(e) => setCategory(e.currentTarget.value)}>
                   <option value="" disabled hidden>行业分析</option>
                   <For each={presets.groups}>{(entry) => <option value={entry.id}>{entry.label}</option>}</For>
                 </select>
-                <Icon name="chevron-down" />
               </label>
             </div>
             <Show when={selectedGroup()}>
@@ -278,34 +294,54 @@ export function MobileConversation(props: {
   )
 }
 
-function MobileMessage(props: { message: Message; assistant: MobileAssistant }) {
+const isVisibleText = (part: Part) => part.type === "text" && !part.synthetic && !part.ignored
+const isProcessPart = (part: Part) => part.type === "reasoning" || part.type === "tool"
+
+function MobileReply(props: { messages: AssistantMessage[]; assistant: MobileAssistant }) {
+  const sync = useSync()
+  const visible = createMemo(() => props.messages.filter((message) =>
+    message.error || sync().data.part[message.id]?.some((part) => isVisibleText(part) || isProcessPart(part)),
+  ))
+  return (
+    <Show when={visible().length}>
+      <article class="di-mobile-turn" data-speaker="assistant">
+        <header><AssistantAvatar assistant={props.assistant} />{mobileAssistants[props.assistant].name}</header>
+        <For each={visible()}>{(message) => <div class="di-mobile-reply-part"><MobileMessageContent message={message} /></div>}</For>
+      </article>
+    </Show>
+  )
+}
+
+function MobileMessageContent(props: { message: Message }) {
   const sync = useSync()
   const user = () => props.message.role === "user"
   const parts = () => sync().data.part[props.message.id] ?? []
-  const text = () => parts().filter((part) => part.type === "text" && !part.synthetic && !part.ignored)
-  const process = () => parts().filter((part) => part.type === "reasoning" || part.type === "tool")
+  const text = () => parts().filter(isVisibleText)
+  const process = () => parts().filter(isProcessPart)
   const error = () => props.message.role === "assistant" ? props.message.error : undefined
   return (
-    <Show when={user() || text().length || process().length || error()}>
-      <article class="di-mobile-turn" data-speaker={user() ? "user" : "assistant"}>
-        <Show when={!user()}>
-          <header><AssistantAvatar assistant={props.assistant} />{mobileAssistants[props.assistant].name}</header>
-        </Show>
-        <Show when={process().length}>
-          <details class="di-mobile-process">
-            <summary>过程消息</summary>
-            <For each={process()}>{(part) => <p>{part.type === "tool" ? part.tool : part.type === "reasoning" ? part.text : ""}</p>}</For>
-          </details>
-        </Show>
-        <For each={text()}>{(part) => <Show when={part.type === "text" ? part : undefined}>
-          {(value) => user() ? <p>{value().text}</p> : <Markdown text={value().text} cacheKey={value().id} />}
-        </Show>}</For>
-        <For each={parts()}>{(part) => <Show when={user() && part.type === "file" ? part : undefined}>
-          {(value) => <span class="di-mobile-attachment"><Icon name="file-tree" />{value().filename ?? "附件"}</span>}
-        </Show>}</For>
-        <Show when={error()}><p class="di-mobile-status" role="status">回复未完成，请重新发送。</p></Show>
-      </article>
-    </Show>
+    <>
+      <Show when={process().length}>
+        <details class="di-mobile-process">
+          <summary>过程消息</summary>
+          <For each={process()}>{(part) => <p>{part.type === "tool" ? part.tool : part.text}</p>}</For>
+        </details>
+      </Show>
+      <For each={text()}>{(part) => <Show when={part.type === "text" ? part : undefined}>
+        {(value) => user() ? <p>{value().text}</p> : (
+          <ReplyMarkdown
+            text={value().text}
+            cacheKey={value().id}
+            streaming={props.message.role === "assistant" && props.message.time.completed === undefined}
+            interrupted={!!error()}
+          />
+        )}
+      </Show>}</For>
+      <For each={parts()}>{(part) => <Show when={user() && part.type === "file" ? part : undefined}>
+        {(value) => <span class="di-mobile-attachment"><Icon name="file-tree" />{value().filename ?? "附件"}</span>}
+      </Show>}</For>
+      <Show when={error()}><p class="di-mobile-status" role="status">回复未完成，请重新发送。</p></Show>
+    </>
   )
 }
 

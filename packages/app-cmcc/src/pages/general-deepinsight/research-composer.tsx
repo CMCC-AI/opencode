@@ -132,8 +132,18 @@ export default function ResearchComposer() {
   const busy = () => pending() || state.editorUploading
   const changeMode = async (mode: ResearchMode) => {
     if (busy() || mode === state.mode) return
+    const agent = mode === "medium" ? CMCC_DEFAULT_RESEARCH_EXPERT.quickAgent : CMCC_DEFAULT_RESEARCH_EXPERT.leadAgent
+    if (!agent) return
+    if (mode === "medium") {
+      const agents = await queryClient.ensureQueryData(sync().queryOptions.agents(pathKey(directory)))
+      if (!valid()) return
+      if (!agents.some((item) => item.name === agent)) {
+        error(new Error(`未加载「${CMCC_DEFAULT_RESEARCH_EXPERT.name}」的快速通道配置`))
+        return
+      }
+    }
     setState({ mode, switching: true, menu: false })
-    tabs.updateDraft(draftID, { researchMode: mode })
+    tabs.updateDraft(draftID, { researchMode: mode, agent })
     try {
       await attachments.prepareAll()
     } catch (cause) {
@@ -142,7 +152,13 @@ export default function ResearchComposer() {
       if (valid()) setState("switching", false)
     }
   }
-  const selectTeam = async (team?: TeamExpert, agent = team?.leadAgent) => {
+  // 团队切换器：产业洞察召唤来源（expertOrigin）的草稿切团队保持专家档、切回深度研究开深度档；
+  // 首页来源的草稿切任何团队进该团队快速通道（挂 quick skill，lite 优先）、切回深度研究开中度档。
+  // 显式传 agent（快速/专家开关）时尊重调用方。
+  const selectTeam = async (
+    team?: TeamExpert,
+    agent = draft.expertOrigin ? team?.leadAgent : team?.liteQuickAgent ?? team?.quickAgent ?? team?.leadAgent,
+  ) => {
     if (!valid() || busy() || (team?.id === expert()?.id && agent === draft.agent)) return
     if (draft.knowledgeNotebook) {
       showToast({ title: "请先移除知识库引用，再切换专家团", variant: "error" })
@@ -157,8 +173,11 @@ export default function ResearchComposer() {
           throw new Error(`未加载「${team.name}」的快速通道配置`)
       }
       if (!valid()) return
-      const researchMode = team?.id === CMCC_DEFAULT_RESEARCH_EXPERT.id ? "deep" : undefined
-      setState("mode", "deep")
+      const deepinsight = team?.id === CMCC_DEFAULT_RESEARCH_EXPERT.id
+      // 深度研究回切档位：召唤来源（expertOrigin）或未配快速通道时开深度档，首页来源开中度档
+      const deepTier = draft.expertOrigin || !team?.quickAgent
+      const researchMode: ResearchMode | undefined = deepinsight ? (deepTier ? "deep" : "medium") : undefined
+      setState("mode", researchMode ?? "deep")
       tabs.updateDraft(draftID, { homeTeamPicker: true, expertID: team?.id, agent, researchMode })
       await attachments.prepareAll()
     } catch (cause) {
@@ -256,7 +275,7 @@ export default function ResearchComposer() {
     <Show when={prompt.ready()} fallback={<NewSessionComposerLoading />}>
       <div class="flex flex-col gap-3" data-research-home>
         <Show
-          when={state.mode === "deep"}
+          when={state.mode !== "quick"}
           fallback={
             <form
               data-component="session-new-composer"
@@ -343,7 +362,7 @@ export default function ResearchComposer() {
                 </HomeActionsPopover>
                 <div class="flex-1" />
                 <div class="home-agent-control" role="group" aria-label="研究模式">
-                  <For each={["quick", "deep"] as const}>
+                  <For each={["quick", "medium", "deep"] as const}>
                     {(mode) => (
                       <button
                         type="button"
@@ -351,7 +370,7 @@ export default function ResearchComposer() {
                         disabled={pending()}
                         onClick={() => void changeMode(mode)}
                       >
-                        {mode === "quick" ? "快速" : "深度"}
+                        {mode === "quick" ? "快速" : mode === "medium" ? "中度" : "深度"}
                       </button>
                     )}
                   </For>
@@ -379,6 +398,7 @@ export default function ResearchComposer() {
             <DeepResearchInput
               research={research}
               agent={draft.agent}
+              artifactSkill={state.mode === "medium" ? "deepinsight-brief" : undefined}
               onAgentChange={(agent) => void selectTeam(cmccTeamExpertByAgent(agent), agent)}
               model={() => selectedModel}
               remember={(model) => {
@@ -412,6 +432,7 @@ export default function ResearchComposer() {
 function DeepResearchInput(props: {
   research: NonNullable<PromptInputProps["research"]>
   agent?: string
+  artifactSkill?: string
   onAgentChange: (agent?: string) => void
   model: () => ModelKey | undefined
   remember: (model: ModelKey | undefined) => void
@@ -462,6 +483,7 @@ function DeepResearchEditor(props: Parameters<typeof DeepResearchInput>[0]) {
       controls={controls()}
       variant="new-session"
       selectedExpertAgent={props.agent}
+      artifactSkill={props.artifactSkill}
       onSelectedExpertAgentChange={props.onAgentChange}
       onSubmit={() => comments.clear()}
       research={props.research}

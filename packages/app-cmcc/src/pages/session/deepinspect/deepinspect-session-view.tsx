@@ -6,7 +6,7 @@ import { AgentAvatar, StatusBadge } from "../deeptrading/deeptrading-session-vie
 import { deepInspectAvatar, deepInspectTeamAvatar } from "./config"
 import { useDeepInspectWorkbench } from "./workbench-context"
 
-export function DeepInspectSessionView() {
+export function DeepInspectSessionView(props: { readOnly?: boolean } = {}) {
   const context = useDeepInspectWorkbench()
   let scroller: HTMLDivElement | undefined
   const selected = createMemo(() => {
@@ -78,7 +78,7 @@ export function DeepInspectSessionView() {
                       </div>
                       <Show
                         when={
-                          item().id !== "overview" &&
+                          !props.readOnly && item().id !== "overview" &&
                           "sessionId" in item() &&
                           item().sessionId &&
                           item().status === "failed"
