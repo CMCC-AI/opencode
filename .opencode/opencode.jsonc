@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "moonshotai-cn/kimi-k3",
+  "model": "cmcc/cmcc/flash",
   "disabled_providers": [
     "alibaba",
     "zai",
@@ -12,23 +12,59 @@
     "kimi-for-coding",
   ],
   "provider": {
-    "jiutian-cmcc": {
+    "cmcc": {
       "npm": "@ai-sdk/openai-compatible",
-      "name": "CMCC",
-      "env": ["CMCC_API_KEY"],
+      "name": "CMCC Router",
+      "env": ["LLM_API_KEY"],
       "options": {
-        "baseURL": "http://8.130.156.14:8000/jt236b/v1"
+        "baseURL": "http://49.232.238.110:20281/router/v1"
       },
       "models": {
-        "jt236b": {
+        "cmcc/max": {
+          "name": "CMCC Max",
+          "tool_call": true
+        },
+        "cmcc/plus": {
+          "name": "CMCC Plus",
+          "tool_call": true
+        },
+        "cmcc/flash": {
+          "name": "CMCC Flash",
+          "tool_call": true
+        },
+        "moonshotai/kimi-k3": {
+          "name": "Kimi K3",
+          "tool_call": true
+        },
+        "moonshotai/kimi-k3.1-pro": {
+          "name": "Kimi K3.1 Pro",
+          "tool_call": true
+        },
+        "moonshotai/kimi-k3.1-pro-highspeed": {
+          "name": "Kimi K3.1 Pro Highspeed",
+          "tool_call": true
+        },
+        "moonshotai/kimi-k2.7-code": {
+          "name": "Kimi K2.7 Code",
+          "tool_call": true
+        },
+        "moonshotai/kimi-k2.7-code-highspeed": {
+          "name": "Kimi K2.7 Code Highspeed",
+          "tool_call": true
+        },
+        "moonshotai/kimi-k2.6": {
+          "name": "Kimi K2.6",
+          "tool_call": true
+        },
+        "jiutian/jt236b": {
           "name": "Jiutian-236B",
-          "reasoning": true,
+          "tool_call": true
+        },
+        "z-ai/glm-5.3": {
+          "name": "GLM-5.3",
           "tool_call": true
         }
       }
-    },
-    "moonshotai-cn": {
-      "whitelist": ["kimi-k3"]
     }
   },
   "permission": {},
