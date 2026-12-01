@@ -254,7 +254,7 @@ test("mobile streams thinking into three lines, folds on real transitions and ke
   const sessionID = "ses_mobile_chat"
   const user = { id: "msg_1", sessionID, role: "user", agent: "build", time: { created: 1 },
     model: { providerID: "alibaba-cn", modelID: "glm-5.2" } }
-  const assistant = { id: "msg_2", sessionID, role: "assistant", parentID: user.id, time: { created: 2 }, agent: "build" }
+  const assistant = { id: "msg_2", sessionID, role: "assistant", parentID: user.id, time: { created: 2 }, agent: "build", ...user.model }
   const reason = { id: "prt_1", sessionID, messageID: assistant.id, type: "reasoning", text: "第一行", time: { start: 2 } }
   const partEvent = (part: object) => ({ type: "message.part.updated", properties: { part } })
   const status = (type: "idle" | "busy") => ({ type: "session.status", properties: { sessionID, status: { type } } })
@@ -264,11 +264,13 @@ test("mobile streams thinking into three lines, folds on real transitions and ke
   ])
   await page.goto(`/mobile/history/opencode/${sessionID}`)
   const sections = page.locator(".di-mobile-process")
+  const footer = page.locator('.di-mobile-turn[data-speaker="assistant"] footer')
   const first = sections.first()
   const viewport = first.locator(".di-mobile-process-viewport")
   await expect(first.locator("summary")).toHaveText("思考过程")
   events.push(status("busy"))
   await expect(first.locator("summary")).toHaveText("正在思考")
+  await expect(footer).toHaveCount(0)
   await expect(viewport).toBeVisible()
   const height = await viewport.evaluate((el) => el.getBoundingClientRect().height)
   expect(height).toBeCloseTo(3 * await viewport.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight)), 0)
@@ -286,9 +288,9 @@ test("mobile streams thinking into three lines, folds on real transitions and ke
   expect((await viewport.boundingBox())!.height).toBeGreaterThan(height)
   await first.locator("summary").click()
 
-  const next = { ...assistant, id: "msg_3", time: { created: 4 } }
+  const next = { ...assistant, id: "msg_3", time: { created: 17_001 } }
   const tool = { id: "prt_2", messageID: next.id, sessionID, type: "tool", tool: "skill", callID: "call_1",
-    state: { status: "running", input: {}, time: { start: 4 } } }
+    state: { status: "running", input: {}, time: { start: next.time.created } } }
   events.push({ type: "message.updated", properties: { info: next } }, partEvent(tool))
   const second = sections.nth(1)
   await expect(second.locator("summary")).toHaveText("正在思考")
@@ -300,12 +302,17 @@ test("mobile streams thinking into three lines, folds on real transitions and ke
   await second.locator("summary").click()
   await expect(second.locator("p")).toHaveText("skill")
 
-  const final = { ...next, time: { created: 4, completed: 6 }, finish: "stop" }
+  await expect(footer).toHaveCount(0)
+  const final = { ...next, time: { ...next.time, completed: 94_001 }, finish: "stop" }
   const text = { id: "prt_3", sessionID, messageID: next.id, type: "text", text: "正式回答" }
+  events.push({ type: "message.updated", properties: { info: final } }, partEvent(text))
+  await expect(footer).toHaveText("Build · GLM 测试模型 · 1分 34秒")
   messages.get(sessionID)![1] = { info: assistant, parts: [finished] }
   messages.get(sessionID)!.push({ info: final, parts: [tool, text] })
   await page.reload()
   await expect(page.getByText("正式回答", { exact: true })).toBeVisible()
+  await expect(footer).toBeVisible()
+  await expect(footer).toHaveText("Build · GLM 测试模型 · 1分 34秒")
   await expect(sections.locator("summary")).toHaveText(["思考过程", "思考过程"])
   await expect(page.locator(".di-mobile-process[open]")).toHaveCount(0)
 })
@@ -512,10 +519,14 @@ for (const [name, agent] of [["灵犀", "build"], ["AI+推荐", "shoppers-pro/sh
   })
 }
 
-test("DeepLens accepts an image-only first message and keeps its agent for follow-ups", async ({ page }) => {
+test("DeepLens shares the mobile model picker, accepts an image-only first message and keeps its agent for follow-ups", async ({ page }) => {
   const calls = await setup(page, { skills: true, vision: true })
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto("/mobile")
+  const model = page.getByRole("button", { name: "选择模型" })
+  await model.click()
+  await page.getByRole("menuitem", { name: "Kimi", exact: true }).hover()
+  await page.getByRole("menuitemradio", { name: "Kimi 测试模型" }).click()
   await page.getByRole("button", { name: "选择助手" }).click()
   const lensOption = page.getByRole("menuitem", { name: "拍照即懂", exact: true })
   const portrait = lensOption.locator("img")
@@ -537,7 +548,11 @@ test("DeepLens accepts an image-only first message and keeps its agent for follo
   await expect(page.getByText("请先添加图片")).toBeVisible()
   const send = page.getByRole("button", { name: "发送", exact: true })
   await expect(send).toBeDisabled()
-  await expect(page.getByRole("button", { name: "选择模型" })).toContainText("视觉测试模型")
+  await expect(model).toContainText("Kimi 测试模型")
+  await model.click()
+  await page.getByRole("menuitem", { name: "GLM", exact: true }).hover()
+  await page.getByRole("menuitemradio", { name: "GLM 测试模型" }).click()
+  await expect(model).toContainText("GLM 测试模型")
   const file = page.locator('input[type="file"][accept]')
   await file.setInputFiles({ name: "not-an-image.pdf", mimeType: "application/pdf", buffer: Buffer.from("test") })
   await expect(page.getByText("not-an-image.pdf")).toHaveCount(0)
@@ -551,7 +566,7 @@ test("DeepLens accepts an image-only first message and keeps its agent for follo
   await expect.poll(() => calls.agents).toEqual([lens])
   expect(calls.queries[0]).toMatchObject({ agentType: "deeplens", query: "请解读上传的图片" })
   expect(calls.uploads).toHaveLength(1)
-  expect(calls.promptRequests[0].model.modelID).toBe("vision-test")
+  expect(calls.promptRequests[0].model).toMatchObject({ providerID: "alibaba-cn", modelID: "glm-5.2" })
   expect(calls.promptRequests[0].system).toContain("deeplens-brief 安装目录只读")
   expect(calls.promptRequests[0].parts).toContainEqual(expect.objectContaining({ type: "file", mime: "image/png" }))
   await expect(page.getByText("这是手机端流式回复测试。")).toBeVisible()

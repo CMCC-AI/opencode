@@ -2,6 +2,7 @@ import type { AssistantMessage, Message, Part, Session, UserMessage } from "@ope
 import { createEffect, createMemo, createResource, createSignal, For, on, onCleanup, Show } from "solid-js"
 import { DropdownMenu } from "@opencode-ai/ui/dropdown-menu"
 import { Icon } from "@opencode-ai/ui/icon"
+import { useI18n } from "@opencode-ai/ui/context/i18n"
 import { ReplyMarkdown } from "@opencode-ai/session-ui/reply-markdown"
 import lingxi from "@/assets/chat/draft-lingxi.png"
 import deepinsight from "@/assets/chat/team-avatars/deepinsight.png"
@@ -225,6 +226,7 @@ export function MobileConversation(props: {
                   </article>}
                 </Show>
                 <MobileReply messages={turns().get(key)?.replies ?? []} assistant={assistant()}
+                  started={turns().get(key)?.user?.time.created}
                   working={working() && key === timeline.lastUserMessage()?.id} />
               </>}</For>
               <Show when={working()}><p class="di-mobile-status" role="status">正在回复…</p></Show>
@@ -296,11 +298,26 @@ export function MobileConversation(props: {
 const isVisibleText = (part: Part) => part.type === "text" && !part.synthetic && !part.ignored
 const isProcessPart = (part: Part) => part.type === "reasoning" || part.type === "tool"
 
-function MobileReply(props: { messages: AssistantMessage[]; assistant: MobileAssistant; working: boolean }) {
+function MobileReply(props: { messages: AssistantMessage[]; assistant: MobileAssistant; started?: number; working: boolean }) {
   const sync = useSync()
+  const i18n = useI18n()
   const visible = createMemo(() => props.messages.filter((message) =>
     message.error || sync().data.part[message.id]?.some((part) => isVisibleText(part) || isProcessPart(part)),
   ))
+  const meta = createMemo(() => {
+    if (props.working || props.started === undefined) return
+    const last = props.messages.at(-1)
+    const end = last?.time.completed
+    if (!last || end === undefined || end < props.started || (last.finish === "tool-calls" && !last.error)) return
+    const seconds = Math.round((end - props.started) / 1000)
+    const duration = seconds < 60
+      ? i18n.t("ui.message.duration.seconds", { count: seconds })
+      : i18n.t("ui.message.duration.minutesSeconds", { minutes: Math.floor(seconds / 60), seconds: seconds % 60 })
+    const model = sync().data.provider.all.get(last.providerID)?.models[last.modelID]?.name ?? last.modelID
+    const agent = last.agent
+    return [agent && agent[0].toUpperCase() + agent.slice(1), model, duration,
+      last.error?.name === "MessageAbortedError" && i18n.t("ui.message.interrupted")].filter(Boolean).join(" · ")
+  })
   return (
     <Show when={visible().length}>
       <article class="di-mobile-turn" data-speaker="assistant">
@@ -308,6 +325,7 @@ function MobileReply(props: { messages: AssistantMessage[]; assistant: MobileAss
         <For each={visible()}>{(message) => <div class="di-mobile-reply-part">
           <MobileMessageContent message={message} current={props.working && props.messages.at(-1)?.id === message.id} />
         </div>}</For>
+        <Show when={meta()}>{(value) => <footer class="mt-2 text-12-regular text-text-weak">{value()}</footer>}</Show>
       </article>
     </Show>
   )

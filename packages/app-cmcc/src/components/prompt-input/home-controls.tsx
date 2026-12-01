@@ -50,17 +50,13 @@ export function HomeModelControl(props: {
   style: JSX.CSSProperties
   onOpen: () => void
   onClose: () => void
-  modelFilter?: (model: ReturnType<ReturnType<typeof useLocal>["model"]["list"]>[number]) => boolean
 }) {
   const [state, setState] = createStore({ open: false, query: "", focusEditor: false })
-  const current = createMemo(() => {
-    const model = props.model.current()
-    return model && (props.modelFilter?.(model) ?? true) ? model : undefined
-  })
+  const current = createMemo(() => props.model.current())
   const groups = createMemo(() =>
     modelSelectorGroups(
       modelSelectorItems({
-        items: props.model.list().filter((model) => props.modelFilter?.(model) ?? true),
+        items: props.model.list(),
         current: current(),
         visible: (item) => props.model.visible(item),
       }).filter((item) =>
