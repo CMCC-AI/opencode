@@ -546,9 +546,11 @@ function useCmccExpertDraftLauncher(canLaunch = () => true) {
       setPending(false)
     }
 
-    tabs.newDraft({ server: target, directory, artifactDirectory, homeTeamPicker: true, expertID: expert.id }, prompt, {
-      agent: expert.leadAgent,
-    })
+    tabs.newDraft(
+      { server: target, directory, artifactDirectory, homeTeamPicker: true, expertID: expert.id, expertOrigin: true },
+      prompt,
+      { agent: expert.leadAgent },
+    )
     cmccRememberConversationWorkspace(directory)
     server.projects.touch(directory)
     void cmccEnsureWorkspace(

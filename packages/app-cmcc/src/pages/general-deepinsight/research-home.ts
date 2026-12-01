@@ -17,7 +17,7 @@ export function useResearchHome() {
     tabs.newDraft(
       { server: server.key, directory, artifactDirectory, homeTeamPicker: true, expertID: expert.id, researchMode: mode },
       query ?? (mode === "deep" ? expert.defaultPrompt : ""),
-      { agent: expert.leadAgent },
+      { agent: mode === "medium" ? expert.quickAgent ?? expert.leadAgent : expert.leadAgent },
     )
     return true
   }

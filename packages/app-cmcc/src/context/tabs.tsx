@@ -29,7 +29,9 @@ export type DraftTab = {
   worktree?: string
   agent?: string
   homeTeamPicker?: boolean
-  researchMode?: "quick" | "deep"
+  researchMode?: "quick" | "medium" | "deep"
+  // 产业洞察专家页召唤的草稿来源标记：团队切换器据此保持专家档（首页草稿切团队进快速通道）
+  expertOrigin?: boolean
   mobileOwner?: number
 }
 

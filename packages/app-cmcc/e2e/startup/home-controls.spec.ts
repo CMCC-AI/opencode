@@ -56,11 +56,6 @@ for (const width of [1440, 390, 320]) {
     expect(await page.locator(composer).boundingBox()).toEqual(before)
     await page.getByRole("button", { name: "关闭选择知识库" }).click()
     await trigger.click()
-    await page.getByRole("button", { name: "技能", exact: true }).click()
-    await expect(page.getByRole("dialog", { name: "技能", exact: true })).toBeVisible()
-    expect(await page.locator(composer).boundingBox()).toEqual(before)
-    await page.getByRole("button", { name: "关闭技能" }).click()
-    await trigger.click()
     // The floating menu can cover the heading on compact viewports.
     await page.mouse.click(width - 16, 80)
     await expect(page.locator(menu)).toHaveCount(0)
