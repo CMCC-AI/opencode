@@ -1,0 +1,100 @@
+.mobile-login {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  color: #202634;
+  background: #f1f6ff url("../assets/auth/mobile-login-background.svg") center / cover no-repeat;
+}
+
+.mobile-login-body {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: max(env(safe-area-inset-top), clamp(16px, calc(20svh - 102px), 60px)) env(safe-area-inset-right)
+    max(24px, env(safe-area-inset-bottom)) env(safe-area-inset-left);
+}
+
+.mobile-login-brand {
+  width: min(100%, 375px);
+  margin: 0 auto;
+}
+
+.mobile-login-brand img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.mobile-login-controls {
+  width: min(calc(100% - 48px), 390px);
+  margin: clamp(24px, calc(20svh - 96px), 66px) auto 0;
+}
+
+.mobile-login-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 46px;
+  padding: 0 16px;
+  border: 1px solid #d3d6dc;
+  border-radius: 12px;
+  background: transparent;
+  color: #202634;
+  font-size: 16px;
+  caret-color: #0057ff;
+}
+
+.mobile-login-input::placeholder {
+  color: #777d89;
+  font-size: 14px;
+}
+
+.mobile-login form:not(:focus-within) .mobile-login-input:first-of-type,
+.mobile-login-input:focus {
+  border-color: #0057ff;
+  outline: none;
+}
+
+.mobile-login-submit {
+  height: 46px;
+  margin-top: 16px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #328eff, #1c64ea);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.mobile-login-switch {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 4px 0 0;
+  color: #727988;
+  font-size: 12px;
+}
+
+.mobile-login-switch button {
+  min-height: 44px;
+  padding: 0 4px;
+  background: transparent;
+  border: 0;
+  color: #1c64ea;
+}
+
+.mobile-login button:focus-visible {
+  outline: 2px solid #0057ff;
+  outline-offset: 3px;
+}
+
+.mobile-login button:disabled {
+  opacity: 0.65;
+}
+
+@media (max-height: 520px) {
+  .mobile-login-brand {
+    width: min(72%, 240px);
+  }
+  .mobile-login-controls {
+    margin-top: 16px;
+  }
+}
