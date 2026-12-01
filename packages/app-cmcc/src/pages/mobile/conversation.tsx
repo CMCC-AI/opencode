@@ -251,7 +251,11 @@ export function MobileConversation(props: {
               <span class="di-mobile-finance-divider" aria-hidden="true" />
               <label classList={{ active: !!group() }}>
                 <span aria-hidden="true">{selectedGroup()?.label ?? "行业分析"}</span>
-                <select aria-label="财经分析分类" value={group()} onChange={(e) => setCategory(e.currentTarget.value)}>
+                <select aria-label="财经分析分类" value={group()}
+                  onPointerDown={(e) => e.currentTarget.toggleAttribute("data-pointer-focus", true)}
+                  onKeyDown={(e) => e.currentTarget.removeAttribute("data-pointer-focus")}
+                  onBlur={(e) => e.currentTarget.removeAttribute("data-pointer-focus")}
+                  onChange={(e) => setCategory(e.currentTarget.value)}>
                   <option value="" disabled hidden>行业分析</option>
                   <For each={presets.groups}>{(entry) => <option value={entry.id}>{entry.label}</option>}</For>
                 </select>

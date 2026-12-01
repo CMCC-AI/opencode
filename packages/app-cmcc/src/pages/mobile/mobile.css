@@ -237,7 +237,10 @@
   opacity: 0;
   font-size: 16px;
 }
-.di-mobile-finance-modes label:has(select:focus-visible) { outline: 2px solid #344c70; outline-offset: -2px; }
+.di-mobile-finance-modes label:has(select:focus-visible:not([data-pointer-focus])) > span {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .di-mobile-finance-items {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
