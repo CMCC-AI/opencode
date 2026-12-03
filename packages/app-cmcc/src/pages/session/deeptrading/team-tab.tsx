@@ -50,6 +50,7 @@ export function DeepTradingTeamTab() {
       </section>
 
       <WorkbenchTeamPanel
+        replaying={context.replay.isReplaying()}
         dagMinHeight={DEEPTRADING_DAG_LEVELS.length * 42}
         dag={
           <section aria-label="DeepTrading DAG" class="min-h-0 overflow-hidden bg-white px-3 py-1">

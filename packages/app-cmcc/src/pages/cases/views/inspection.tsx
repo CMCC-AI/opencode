@@ -13,7 +13,7 @@ export default function InspectionCase(props: DedicatedCaseProps) {
         label="DeepInspect"
         dagRows={DEEPINSPECT_DAG_LEVELS.length}
         left={<DeepInspectSessionView />}
-        right={<DeepInspectResultsPanel onCreateSame={props.onCreateSame} />}
+        right={<DeepInspectResultsPanel />}
       />
     </DeepInspectSnapshotWorkbenchProvider>
   )

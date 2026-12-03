@@ -178,7 +178,7 @@ test("revoking admin type closes delete dialogs in the catalog and admin platfor
   await expect(page.getByRole("heading", { name: "当前账号无管理权限", exact: true })).toBeVisible()
 })
 
-test("mixed same-code cards open the right snapshots and quick same-task uses unified home", async ({ page }, info) => {
+test("mixed same-code cards open the right quick snapshot", async ({ page }, info) => {
   const requests = await setup(page)
   await page.goto("/cases")
   await expect(page.locator("[data-case-card]")).toHaveCount(2)
@@ -189,26 +189,18 @@ test("mixed same-code cards open the right snapshots and quick same-task uses un
   await expect(page.locator(".general-research-result")).toHaveAttribute("data-read-only", "")
   expect(requests.filter((r) => r.path === `/api/dockapi/general-deepinsight/cases/${code}`)).toHaveLength(1)
   expect(requests.some((r) => r.path.endsWith("/snapshot"))).toBe(false)
-  await page.getByRole("button", { name: "做同款", exact: true }).click()
-  await expect(page.getByRole("textbox", { name: "请告诉您要研究的问题？", exact: true })).toHaveValue(
-    "快速案例的研究问题",
-  )
-  await expect(
-    page.getByRole("group", { name: "研究模式" }).getByRole("button", { name: "快速", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true")
+  await expect(page.getByRole("button", { name: "做同款", exact: true })).toHaveCount(0)
   expect(requests.some((r) => r.method === "POST" && r.path.endsWith("/sessions"))).toBe(false)
 })
 
-test("deep cases keep their viewer and create deep research drafts", async ({ page }) => {
+test("deep cases keep their viewer and only offer playback", async ({ page }) => {
   const requests = await setup(page)
   await page.goto("/cases")
   await page.getByRole("button", { name: "深度案例", exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`/cases/${code}$`))
-  await page.getByRole("button", { name: "做同款", exact: true }).click()
-  await expect(page.locator('[data-research-home] [data-component="prompt-input"]')).toHaveText("深度案例的研究问题")
-  await expect(
-    page.getByRole("group", { name: "研究模式" }).getByRole("button", { name: "深度", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true")
+  const toolbar = page.getByRole("group", { name: "回放操作" })
+  await expect(toolbar.getByRole("button")).toHaveCount(1)
+  await expect(toolbar.getByRole("button", { name: "看回放", exact: true })).toBeVisible()
   expect(requests.filter((r) => r.path.endsWith("/snapshot"))).toHaveLength(1)
 })
 

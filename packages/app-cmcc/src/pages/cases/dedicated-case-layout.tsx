@@ -10,7 +10,6 @@ export type DedicatedCaseProps = {
   snapshot: () => DockApiCaseSnapshot
   artifactSource: DeepTradingArtifactSource
   header: JSX.Element
-  onCreateSame: () => void
 }
 
 export function DedicatedCaseLayout(props: {

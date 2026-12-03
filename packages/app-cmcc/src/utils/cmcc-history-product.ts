@@ -64,7 +64,11 @@ export function cmccHistoryProduct(
   initialAgent?: string,
 ): CmccHistoryProduct | undefined {
   if (rootAgent === "mstock/mstock" || initialAgent === "mstock/mstock") return products.mstock
-  if (rootAgent === "deepinsight/deepinsight-team-lead" || initialAgent === "deepinsight/deepinsight-team-lead")
+  if (
+    [rootAgent, initialAgent].some(
+      (agent) => agent === "deepinsight/deepinsight-team-lead" || agent === "deepinsight/deepinsight-quick",
+    )
+  )
     return CMCC_DEEP_RESEARCH_PRODUCT
   const key = agentType?.trim().toLowerCase()
   if (!key) return undefined

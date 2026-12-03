@@ -12,22 +12,7 @@
   isolation: isolate;
   color: #152343;
   font-family: "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
-  background:
-    linear-gradient(112deg, rgba(53, 79, 193, 0.04), transparent 36%),
-    linear-gradient(292deg, rgba(132, 44, 232, 0.045), transparent 34%), #fff;
-}
-
-.cmcc-deeplens-page::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  opacity: 0.7;
-  background-image:
-    linear-gradient(rgba(29, 49, 93, 0.024) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(29, 49, 93, 0.024) 1px, transparent 1px);
-  background-size: 52px 52px;
-  mask-image: linear-gradient(to right, transparent, #000 18%, #000 84%, transparent);
+  background: var(--cmcc-home-background);
 }
 
 .cmcc-deeplens-page .deeplens-canvas {

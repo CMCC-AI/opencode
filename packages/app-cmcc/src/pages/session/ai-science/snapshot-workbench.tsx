@@ -69,12 +69,10 @@ export function AiScienceSnapshotWorkbenchProvider(
     })
   })
   const progressPercent = createMemo(() =>
-    controller.replay.isReplaying()
-      ? Math.round(controller.replay.progress() * 100)
-      : aiScienceProgress({
-          nodes: controller.workbench().agents,
-          overviewStatus: controller.workbench().overviewStatus,
-        }),
+    aiScienceProgress({
+      nodes: controller.workbench().agents,
+      overviewStatus: controller.workbench().overviewStatus,
+    }),
   )
 
   const value: AiScienceWorkbenchContextValue = {

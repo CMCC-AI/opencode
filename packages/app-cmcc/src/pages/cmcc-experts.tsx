@@ -208,7 +208,7 @@ export function CmccExpertRoute() {
 
 function ExternalExpertFrame(props: { expert: ExternalExpert }) {
   return (
-    <div class="flex size-full min-h-0 min-w-0 flex-col bg-v2-background-bg-base">
+    <div class="flex size-full min-h-0 min-w-0 flex-col bg-[var(--cmcc-home-background)]">
       <iframe
         title={props.expert.name}
         class="min-h-0 flex-1 border-0 bg-[#fff]"
@@ -223,7 +223,7 @@ function TeamExpertView(props: { expert: TeamExpert }) {
   const { launch, pending } = useCmccExpertDraftLauncher()
 
   return (
-    <div class="min-h-0 flex-1 overflow-y-auto bg-v2-background-bg-deep">
+    <div class="min-h-0 flex-1 overflow-y-auto bg-[var(--cmcc-home-background)]">
       <div class="mx-auto flex w-full max-w-[1120px] flex-col gap-5 px-6 py-6">
         <div class="flex min-w-0 flex-wrap items-start justify-between gap-4 border-b border-v2-border-border-base pb-5">
           <div class="flex min-w-0 flex-col gap-2">

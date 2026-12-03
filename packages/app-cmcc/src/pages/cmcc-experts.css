@@ -1,5 +1,5 @@
 .cmcc-expert-center {
-  background: #fdfdfc url("../assets/experts/overview-background.svg") center / cover no-repeat;
+  background: var(--cmcc-home-background);
   color: #272d37;
   letter-spacing: 0;
 }

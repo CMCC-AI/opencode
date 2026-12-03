@@ -434,7 +434,7 @@ test("multi-stock snapshot shows four standard metric icons", async ({ page }, i
   await page.locator("[data-workbench-stats]").screenshot({ path: info.outputPath("mstock-stat-icons.png") })
 })
 
-test("finance snapshot selects mstock UI and do-same returns to empty form", async ({ page }) => {
+test("finance snapshot selects mstock UI and only offers playback", async ({ page }) => {
   const state = await prepare(page)
   await page.goto("/cases/mstock")
   await expect(page.getByText("5 位", { exact: true })).toBeVisible()
@@ -442,9 +442,9 @@ test("finance snapshot selects mstock UI and do-same returns to empty form", asy
   await expectVerticalDag(page)
   await page.getByRole("button", { name: "文件", exact: true }).click()
   await expect(page.getByRole("button", { name: /对比文字报告/ })).toBeVisible()
-  await page.getByRole("button", { name: "做同款", exact: true }).click()
-  await expect(page).toHaveURL(/\/mstock$/)
-  await expect(page.locator(".mstock-source input:checked")).toHaveCount(0)
+  const toolbar = page.getByRole("group", { name: "回放操作" })
+  await expect(toolbar.getByRole("button")).toHaveCount(1)
+  await expect(toolbar.getByRole("button", { name: "看回放", exact: true })).toBeVisible()
   expect(state.sent).toHaveLength(0)
   expect(state.errors).toEqual([])
 })

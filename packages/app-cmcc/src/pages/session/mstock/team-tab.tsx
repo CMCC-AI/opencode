@@ -29,6 +29,7 @@ export function MstockTeamTab() {
         <For each={stats()}>{(stat) => <WorkbenchStatCard {...stat} />}</For>
       </section>
       <WorkbenchTeamPanel
+        replaying={context.replay.isReplaying()}
         stacked
         dag={
           <div class="min-h-0 flex-1">

@@ -24,7 +24,8 @@
 [data-workbench-agent-strip] {
   border-radius: 20px;
   border-color: #e3e7ef;
-  box-shadow: 0 8px 24px rgb(29 38 61 / 10%);
+  background-color: var(--cmcc-home-background);
+  box-shadow: 0 2px 6px rgb(29 38 61 / 5%);
 }
 
 [data-workbench-agent-strip] > button {

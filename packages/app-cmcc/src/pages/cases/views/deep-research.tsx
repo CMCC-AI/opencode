@@ -13,7 +13,7 @@ export default function DeepResearchCase(props: DedicatedCaseProps) {
         label="深度研究"
         dagRows={DEEPINSIGHT_DAG_LEVELS.length}
         left={<DeepInsightSessionView />}
-        right={<DeepInsightResultsPanel onCreateSame={props.onCreateSame} />}
+        right={<DeepInsightResultsPanel />}
       />
     </DeepInsightSnapshotWorkbenchProvider>
   )

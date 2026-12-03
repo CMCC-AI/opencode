@@ -3,6 +3,20 @@ import type { Prompt } from "@/context/prompt"
 import { buildRequestParts } from "./build-request-parts"
 
 describe("buildRequestParts", () => {
+  test("only inlines image bytes when requested, keeping uploaded document references", () => {
+    const image = { type: "image" as const, id: "photo", filename: "photo.png", mime: "image/png",
+      dataUrl: "data:image/png;base64,AAAA", referenceUrl: "file:///repo/photo.png?opencode-attachment=reference" }
+    const document = { ...image, id: "doc", filename: "note.pdf", mime: "application/pdf",
+      dataUrl: "", referenceUrl: "file:///repo/note.pdf?opencode-attachment=reference" }
+    const input = { prompt: [], context: [], images: [image, document], text: "check", sessionID: "s", messageID: "m", sessionDirectory: "/repo" }
+    for (const inlineImages of [true, false]) {
+      const result = buildRequestParts({ ...input, inlineImages })
+      const urls = [inlineImages ? image.dataUrl : image.referenceUrl, document.referenceUrl]
+      expect(result.requestParts.filter((part) => part.type === "file").map((part) => part.url)).toEqual(urls)
+      expect(result.optimisticParts.filter((part) => part.type === "file").map((part) => part.url)).toEqual(urls)
+    }
+  })
+
   test("sends uploaded Word as a real path reference with no extracted body", () => {
     const referenceUrl = "file:///repo/runs/one/attachments/report.docx?opencode-attachment=reference"
     const result = buildRequestParts({

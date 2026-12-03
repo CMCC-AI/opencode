@@ -15,7 +15,7 @@ import { useSDK, type DirectorySDK } from "@/context/sdk"
 import { useSync, type DirectorySync } from "@/context/sync"
 import { Identifier } from "@/utils/id"
 import { Worktree as WorktreeState } from "@/utils/worktree"
-import { buildRequestParts } from "./build-request-parts"
+import { attachmentUrl, buildRequestParts } from "./build-request-parts"
 import { setCursorPosition } from "./editor-dom"
 import { formatServerError } from "@/utils/server-errors"
 import { ScopedKey } from "@/utils/server-scope"
@@ -44,6 +44,7 @@ export type FollowupDraft = {
   sessionID: string
   sessionDirectory: string
   attachmentDirectory?: string
+  inlineImages?: boolean
   prompt: Prompt
   context: (ContextItem & { key: string })[]
   agent: string
@@ -106,7 +107,7 @@ export async function sendFollowupDraft(input: FollowupSendInput) {
           id: Identifier.ascending("part"),
           type: "file" as const,
           mime: attachment.mime,
-          url: attachment.referenceUrl ?? attachment.dataUrl,
+          url: attachmentUrl(attachment, input.draft.inlineImages),
           filename: attachment.filename,
         })),
       })
@@ -122,6 +123,7 @@ export async function sendFollowupDraft(input: FollowupSendInput) {
     prompt: input.draft.prompt,
     context: input.draft.context,
     images,
+    inlineImages: input.draft.inlineImages,
     text,
     sessionID: input.draft.sessionID,
     messageID,
@@ -190,6 +192,7 @@ type PromptSubmitInput = {
   prompt: ReturnType<typeof usePrompt>
   info: Accessor<{ id: string; metadata?: Session["metadata"] } | undefined>
   imageAttachments: Accessor<ImageAttachmentPart[]>
+  inlineImages?: boolean
   commentCount: Accessor<number>
   autoAccept: Accessor<boolean>
   mode: Accessor<"normal" | "shell">
@@ -311,8 +314,11 @@ export function createPromptSubmit(input: PromptSubmitInput) {
     })
     const context = submission.context
     const images = input.imageAttachments().slice()
+    const inlineImages = input.inlineImages
     const enteredText = submission.prompt.map((part) => ("content" in part ? part.content : "")).join("")
-    const imageOnlyText = !params.id && !enteredText.trim() && images.length ? input.imageOnlyPrompt?.() : undefined
+    const imageOnlyText = !enteredText.trim() && images.length && images.every((file) => file.mime.startsWith("image/"))
+      ? input.imageOnlyPrompt?.()
+      : undefined
     const text = imageOnlyText ?? enteredText
     const currentPrompt: Prompt = imageOnlyText
       ? [{ type: "text", content: imageOnlyText, start: 0, end: imageOnlyText.length }, ...images]
@@ -491,6 +497,7 @@ export function createPromptSubmit(input: PromptSubmitInput) {
       sessionID: session.id,
       sessionDirectory,
       attachmentDirectory: knowledge && isNewSession ? projectDirectory : undefined,
+      inlineImages,
       prompt: currentPrompt,
       context,
       agent,
@@ -572,7 +579,7 @@ export function createPromptSubmit(input: PromptSubmitInput) {
               id: Identifier.ascending("part"),
               type: "file" as const,
               mime: attachment.mime,
-              url: attachment.referenceUrl ?? attachment.dataUrl,
+              url: attachmentUrl(attachment, inlineImages),
               filename: attachment.filename,
             })),
           })

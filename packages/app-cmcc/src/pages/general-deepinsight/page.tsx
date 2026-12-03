@@ -482,7 +482,6 @@ export default function ResearchPage() {
           interrupt={interrupt()}
           onBack={readOnly() ? () => navigate("/cases") : undefined}
           onNew={() => openResearch("quick")}
-          onSame={() => openResearch("quick", state.detail?.session.query ?? "")}
           onStop={() => void stop()}
           onStart={() => void action(() => run())}
           onEdit={() => setState("edit", true)}

@@ -1,5 +1,5 @@
 .cmcc-general-chat {
-  --v2-background-bg-base: #fbfdff;
+  --v2-background-bg-base: var(--cmcc-home-background);
   --v2-background-bg-layer-02: #edf4ff;
   --v2-border-border-base: #dbe6f5;
   --v2-border-border-active: #4e80d9;
@@ -10,7 +10,7 @@
   --cmcc-process-surface: #f5f5f6;
   --cmcc-process-border: #e5e5e7;
   --cmcc-process-muted: #66686e;
-  background: #f6f9ff;
+  background: var(--cmcc-home-background);
   color: #243551;
 }
 
@@ -279,6 +279,13 @@
 .cmcc-general-chat [data-component="session-composer"]:focus-within {
   border-color: #4c85d5;
   box-shadow: 0 0 0 2px rgb(76 133 213 / 10%);
+}
+
+@media (min-width: 768px) {
+  .cmcc-general-chat [data-component="prompt-attachment-drop"]:has([data-detail-composer]) {
+    width: clamp(min(420px, 100%), 84.7%, 100%);
+    margin-inline: auto;
+  }
 }
 
 .cmcc-general-chat [data-component="prompt-input"],

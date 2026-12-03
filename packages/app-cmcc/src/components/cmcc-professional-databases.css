@@ -1,0 +1,117 @@
+.cmcc-db-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(800px, calc(100% - 32px));
+  height: min(600px, calc(100dvh - 32px));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  transform: translateY(-2px);
+  overflow: hidden;
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  color: #333;
+  font: 14px/1.5 var(--font-family-sans, sans-serif);
+  box-shadow: 0 8px 28px #272e4d24;
+}
+.cmcc-db-dialog[open] {
+  display: grid;
+  grid-template: "header header" 65px "list example" minmax(0, 1fr) "list footer" 68px / 42.5% minmax(0, 1fr);
+}
+.cmcc-db-dialog::backdrop { background: rgb(1 10 18 / 40%); }
+.cmcc-db-header, .cmcc-db-footer { display: flex; align-items: center; }
+.cmcc-db-header {
+  grid-area: header;
+  justify-content: space-between;
+  padding: 4px 15px 0 24px;
+  border-bottom: 1px solid #d7dce9;
+}
+.cmcc-db-header h2 { margin: 0; font-size: 16px; font-weight: 600; color: #191c2d; }
+.cmcc-db-header button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+}
+.cmcc-db-header [data-component="icon"] { width: 22px; height: 22px; color: #363b64; }
+.cmcc-db-header button:hover, .cmcc-db-list button:hover { background: #f6f6f6; }
+.cmcc-db-dialog :is(button, summary):focus-visible { outline: 2px solid #328eff; outline-offset: -2px; }
+.cmcc-db-list, .cmcc-db-example { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.cmcc-db-list {
+  grid-area: list;
+  z-index: 1;
+  min-height: 0;
+  padding: 12px 8px;
+  box-shadow: 5px 0 18px #2026420d;
+}
+.cmcc-db-list button {
+  display: flex;
+  width: 100%;
+  min-height: 83px;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  text-align: left;
+}
+.cmcc-db-list button[aria-pressed="true"] { background: #f3f3f3; }
+.cmcc-db-list img { width: 48px; height: 48px; flex: none; object-fit: contain; border-radius: 12px; }
+.cmcc-db-list strong, .cmcc-db-list small { display: block; }
+.cmcc-db-list strong { font-weight: 500; line-height: 20px; }
+.cmcc-db-list small { margin-top: 3px; color: #999; font-size: 12px; line-height: 17px; }
+.cmcc-db-example { grid-area: example; min-width: 0; padding: 24px 24px 20px 18px; overflow-wrap: anywhere; }
+.cmcc-db-example p { margin: 0; line-height: 22px; }
+.cmcc-db-example .cmcc-db-question {
+  width: fit-content;
+  max-width: min(279px, 100%);
+  margin: 0 0 16px auto;
+  padding: 10px 14px;
+  border-radius: 16px 16px 0 16px;
+  background: #f1f1f1;
+  color: #666;
+  line-height: 20px;
+}
+.cmcc-db-process { margin-bottom: 18px; }
+.cmcc-db-process summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #ebebeb;
+  font-size: 12px;
+  list-style: none;
+  cursor: pointer;
+}
+.cmcc-db-process summary::-webkit-details-marker { display: none; }
+.cmcc-db-process summary img { width: 32px; height: 32px; margin-right: 2px; border-radius: 50%; }
+.cmcc-db-process-label, .cmcc-db-lookup span + span { padding-left: 8px; border-left: 1px solid #ebebeb; }
+.cmcc-db-process-label { color: #999; }
+.cmcc-db-process summary [data-component="icon"] { color: #999; transform: rotate(-90deg); }
+.cmcc-db-process[open] summary [data-component="icon"] { transform: none; }
+.cmcc-db-process > p { margin: 16px 0 18px; }
+.cmcc-db-lookup {
+  display: flex;
+  min-height: 42px;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 18px 8px 12px;
+  border: 1px solid #ebebeb;
+  border-radius: 12px;
+  color: #999;
+  line-height: 18px;
+}
+.cmcc-db-lookup img { width: 12px; height: 12px; flex: none; }
+.cmcc-db-lookup [data-component="icon"] { margin-left: auto; color: inherit; }
+.cmcc-db-footer { grid-area: footer; justify-content: flex-end; padding-inline: 24px; box-shadow: 0 -3px 12px #2026420d; }
+.cmcc-db-footer button { min-width: 78px; height: 36px; padding: 0 16px; border-radius: 12px; color: #fff; background: linear-gradient(90deg, #328eff, #1c64ea); }
+.cmcc-db-footer button:hover { filter: brightness(.95); }
+@media (max-width: 640px) {
+  .cmcc-db-dialog[open] { grid-template: "header" 52px "list" minmax(64px, min(180px, 26dvh)) "example" minmax(0, 1fr) "footer" 56px / minmax(0, 1fr); }
+  .cmcc-db-list { padding: 4px 8px; box-shadow: 0 2px 8px #2026420d; }
+  .cmcc-db-list button { min-height: 56px; padding: 6px 10px; }
+  .cmcc-db-list img { width: 36px; height: 36px; }
+  .cmcc-db-example { padding: 16px; }
+}

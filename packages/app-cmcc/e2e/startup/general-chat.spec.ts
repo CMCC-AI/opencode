@@ -95,6 +95,139 @@ test("retains native controls outside general chat", async ({ page, baseURL }) =
   await expect(page.locator('[data-action="prompt-submit"]')).toHaveCSS("width", "36px")
 })
 
+for (const width of [1440, 1024, 390]) {
+  test(`detail composer focuses without changing its controls at ${width}`, async ({ page, baseURL }, info) => {
+    await page.setViewportSize({ width, height: 900 })
+    const data = await setupGeneralChat(page, { turns: 1, agentType: width === 1024 ? "deepcampaign" : undefined })
+    await page.goto(data.href(baseURL!))
+    const composer = page.locator('[data-component="session-composer"]')
+    const editor = composer.getByRole("textbox")
+    const more = composer.getByRole("button", { name: "打开更多操作" })
+    const send = composer.locator('[data-action="prompt-submit"]')
+    const model = composer.locator('[data-action="prompt-model"]')
+    await expect(model).toBeVisible()
+    const layout = await composer.evaluate((form) => {
+      const frame = form.getBoundingClientRect()
+      const available = form.closest('[data-component="prompt-attachment-drop"]')!.parentElement!.getBoundingClientRect()
+      return {
+        ratio: frame.width / available.width,
+        offset: frame.x + frame.width / 2 - available.x - available.width / 2,
+      }
+    })
+    expect(layout.ratio).toBeCloseTo(width === 1440 ? 0.847 : 1, 2)
+    expect(layout.offset).toBeCloseTo(0, 0)
+    if (width < 768) {
+      await page.getByRole("button", { name: "隐藏左栏" }).click()
+      const before = (await composer.boundingBox())!
+      await editor.click()
+      await expect(editor).toBeFocused()
+      expect((await composer.boundingBox())!.height).toBe(before.height)
+      return
+    }
+
+    const border = "rgb(215, 221, 231)"
+    await expect(composer).toHaveCSS("border-color", border)
+    await expect(more.locator('[data-slot="icon-svg"]')).toHaveCSS("color", "rgb(37, 99, 235)")
+    await expect(composer).toHaveCSS("height", "50px")
+    await editor.hover()
+    await expect(composer).not.toHaveAttribute("data-expanded", "")
+    await expect(send).toBeDisabled()
+    const leading = (await more.boundingBox())!
+    const field = (await editor.boundingBox())!
+    const modelBox = (await model.boundingBox())!
+    expect(leading.x + leading.width).toBeLessThan(field.x)
+    expect(field.x + field.width).toBeLessThan(modelBox.x)
+    expect(Math.abs(leading.y + leading.height / 2 - field.y - field.height / 2)).toBeLessThanOrEqual(1)
+    await composer.screenshot({ path: info.outputPath("detail-compact.png") })
+    if (width === 1440) await page.screenshot({ path: info.outputPath("classic-composer-compact.png") })
+
+    await more.click()
+    await expect(more).toHaveAttribute("aria-expanded", "true")
+    await expect(composer).not.toHaveAttribute("data-expanded", "")
+    await more.click()
+    if (width === 1440) {
+      await editor.focus()
+      await expect(editor).toBeFocused()
+      await expect(composer).not.toHaveAttribute("data-expanded", "")
+      await expect(composer).toHaveCSS("height", "50px")
+    }
+    await editor.click()
+    await expect(editor).toBeFocused()
+    await expect(composer).toHaveAttribute("data-expanded", "")
+    await expect(composer).toHaveCSS("height", "118px")
+    await expect(composer).toHaveCSS("border-color", border)
+    await expect(composer).toHaveCSS("box-shadow", "none")
+    const expandedField = (await editor.boundingBox())!
+    expect(expandedField.y + expandedField.height).toBeLessThan((await more.boundingBox())!.y)
+    await composer.screenshot({ path: info.outputPath("detail-expanded.png") })
+    if (width === 1440) await page.screenshot({ path: info.outputPath("classic-composer-expanded.png") })
+    await editor.fill("保留这段追问草稿")
+    await expect(send).toBeEnabled()
+    await page.locator("[data-session-title]").click()
+    await expect(composer).toHaveCSS("height", "50px")
+    await expect(editor).toHaveText("保留这段追问草稿")
+    await expect(model).toBeVisible()
+    if (width === 1440) {
+      await editor.focus()
+      await expect(composer).not.toHaveAttribute("data-expanded", "")
+      await page.keyboard.insertText("继续")
+      await expect(composer).toHaveAttribute("data-expanded", "")
+      await expect(editor).toContainText("继续")
+    }
+    expect(data.errors).toEqual([])
+  })
+}
+
+test("detail composer animates its height while keeping the actions anchored", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const data = await setupGeneralChat(page, { turns: 1 })
+  await page.goto(data.href(baseURL!))
+  const composer = page.locator('[data-component="session-composer"]')
+  await expect(composer).toHaveCSS("height", "50px")
+
+  const change = (expanded: boolean) =>
+    composer.evaluate(async (form, open) => {
+      const editor = form.querySelector<HTMLElement>('[data-component="prompt-input"]')!
+      const submit = form.querySelector('[data-action="prompt-submit"]')!
+      const read = () => ({
+        height: form.getBoundingClientRect().height,
+        actionsBottom: submit.getBoundingClientRect().bottom,
+      })
+      const before = read()
+      if (open) {
+        editor.focus({ preventScroll: true })
+        editor.click()
+      } else editor.blur()
+      await Promise.resolve()
+      const animation = form.getAnimations().find((item) =>
+        item.effect instanceof KeyframeEffect && item.effect.getKeyframes().some((keyframe) => "height" in keyframe),
+      )
+      if (!animation) return { before, after: read() }
+      animation.pause()
+      animation.currentTime = 80
+      const midway = read()
+      animation.finish()
+      return { before, midway, after: read() }
+    }, expanded)
+
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  for (const expanded of [true, false]) {
+    const { before, midway, after } = await change(expanded)
+    expect(after.height).toBe(expanded ? 118 : 50)
+    expect(midway?.height ?? 0).toBeGreaterThan(50)
+    expect(midway?.height ?? 0).toBeLessThan(118)
+    expect(midway!.actionsBottom).toBeCloseTo(before.actionsBottom, 0)
+    expect(after.actionsBottom).toBeCloseTo(before.actionsBottom, 0)
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  for (const expanded of [true, false]) {
+    const { midway, after } = await change(expanded)
+    expect(midway).toBeUndefined()
+    expect(after.height).toBe(expanded ? 118 : 50)
+  }
+  expect(data.errors).toEqual([])
+})
+
 test("general chat keeps its task plan dock", async ({ page, baseURL }) => {
   const data = await setupGeneralChat(page, { running: true, turns: 1 })
   await page.route("**/session/*/todo*", (route) => route.fulfill({ json: [

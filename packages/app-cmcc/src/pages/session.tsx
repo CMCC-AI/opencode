@@ -1796,6 +1796,7 @@ export default function Page() {
             variant="dock"
             controls={inputController()}
             hideVariantControl={generalChat()}
+            expandComposerOnFocus={!generalChat()}
             hideAgentControl={dedicatedAnalysis()}
             selectedExpertAgent={quickChat()?.agent}
             ref={(el) => {
@@ -1925,7 +1926,7 @@ export default function Page() {
             <div
               classList={{
                 "flex-1 min-h-0 flex flex-col": true,
-                "bg-v2-background-bg-base": settings.general.newLayoutDesigns(),
+                "bg-[var(--cmcc-home-background)]": settings.general.newLayoutDesigns(),
                 "bg-background-stronger": !settings.general.newLayoutDesigns(),
                 "rounded-[10px] overflow-hidden": settings.general.newLayoutDesigns() && !cmccLayout(),
                 "shadow-[var(--v2-elevation-raised)]":

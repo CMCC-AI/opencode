@@ -13,7 +13,7 @@ export default function ScienceCase(props: DedicatedCaseProps) {
         label="AI for Science"
         dagRows={AI_SCIENCE_DAG_LEVELS.length}
         left={<AiScienceSessionView />}
-        right={<AiScienceResultsPanel onCreateSame={props.onCreateSame} />}
+        right={<AiScienceResultsPanel />}
       />
     </AiScienceSnapshotWorkbenchProvider>
   )

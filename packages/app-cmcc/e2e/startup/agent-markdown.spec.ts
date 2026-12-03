@@ -260,6 +260,33 @@ async function clipboardText(page: Page) {
   return page.evaluate(async () => (await navigator.clipboard.readText()).replace(/\r\n/g, "\n"))
 }
 
+test("uses one background for the DeepGeo conversation and prompt dock", async ({ page, baseURL }, info) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  const data = await prepare(page, teams.find((team) => team.id === "deepgeo")!)
+  await page.goto(`/server/${base64Encode(baseURL!)}/session/${data.root.id}`)
+
+  const strip = page.getByRole("navigation", { name: "DeepGeo位置分析团队" })
+  const conversation = strip.locator("../..")
+  const dock = page.locator('[data-component="session-prompt-dock"]')
+  await expect(conversation).toBeVisible()
+  await expect(dock).toBeVisible()
+  await expect(conversation.locator("table")).toHaveCount(2)
+  await info.attach("workbench-backgrounds", {
+    body: JSON.stringify({
+      readyMs: await page.evaluate(() => Math.round(performance.now())),
+      conversation: await conversation.evaluate((el) => getComputedStyle(el).backgroundColor),
+      dock: await dock.evaluate((el) => getComputedStyle(el).backgroundColor),
+    }),
+    contentType: "application/json",
+  })
+  await page.screenshot({ path: info.outputPath("deepgeo-background.png"), animations: "disabled" })
+
+  await expect(conversation).toHaveCSS("background-color", "rgb(255, 255, 255)")
+  await expect(dock).toHaveCSS("background-color", "rgb(255, 255, 255)")
+  await expect(strip).toHaveCSS("background-color", "rgb(255, 255, 255)")
+  expect(data.errors).toEqual([])
+})
+
 for (const width of [1440, 390]) {
   test(`file type icons do not read file bodies at ${width}`, async ({ page, baseURL }, info) => {
     const before = process.env.MARKDOWN_PHASE === "file-icons-list-before"

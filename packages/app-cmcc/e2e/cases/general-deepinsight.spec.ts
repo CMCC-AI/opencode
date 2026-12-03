@@ -185,40 +185,43 @@ async function prepare(page: Page, initial = "completed", allowed = true, caseCo
 }
 
 for (const width of [1440, 390]) {
-  test(`quick research collapses its replay toolbar without pausing playback at ${width}`, async ({ page }, info) => {
+  test(`quick research shows the shared playback buttons at ${width}`, async ({ page }, info) => {
     const data = await prepare(page)
     await page.setViewportSize({ width, height: 900 })
     await page.goto(width === 390 ? `/general-deepinsight/cases/${code}` : `/general-deepinsight/session/${id}`)
     if (width === 390) await page.getByRole("button", { name: "研究结果", exact: true }).click()
     const panel = page.locator(".right-panel")
-    const group = panel.getByRole("group", { name: "回放与同款操作" })
+    const group = panel.getByRole("group", { name: "回放操作" })
     const play = group.getByRole("button", { name: "看回放", exact: true })
-    const collapse = group.getByRole("button", { name: "收起操作条" })
-    const expand = group.getByRole("button", { name: "展开操作条" })
-    await expect(play).toHaveCSS("border-radius", "18px")
-    const report = panel.locator(".report-view")
-    const reportSize = () => report.evaluate(el => [el.clientWidth, el.clientHeight])
-    const size = await reportSize()
-    await collapse.click()
+    await expect(play).toHaveCSS("border-radius", "19.2px")
+    await expect(play.locator("img")).toHaveJSProperty("naturalWidth", 74)
     await expect(group.getByRole("button")).toHaveCount(1)
-    await expect(expand).toHaveText("深")
-    expect(await reportSize()).toEqual(size)
-    const badge = (await group.boundingBox())!
-    const area = (await panel.boundingBox())!
-    expect(area.x + area.width - badge.x - badge.width).toBeCloseTo(8, 0)
-    await page.screenshot({ path: info.outputPath("quick-replay-collapsed.png") })
-    await expand.click()
+    const ready = (await play.boundingBox())!
+    expect(ready.width).toBeCloseTo(88.8, 1)
+    expect(ready.height).toBeCloseTo(38.4, 1)
+    await page.screenshot({ path: info.outputPath("quick-replay-ready.png") })
     await page.clock.install()
     await play.click()
-    await collapse.click()
     await page.clock.fastForward(30000)
-    await expand.click()
-    await expect(group.getByRole("button", { name: "停止回放" })).toBeVisible()
-    await expect(group.getByRole("button", { name: "做同款" })).toBeEnabled()
-    await collapse.click()
-    await page.clock.fastForward(31000)
-    await expect(expand).toBeVisible()
-    await expand.click()
+    const stop = group.getByRole("button", { name: "停止回放", exact: true })
+    await expect(group.getByRole("button")).toHaveCount(1)
+    await expect(group).toHaveText("停止回放")
+    await expect(stop).toHaveCSS("border-radius", "19.2px")
+    await expect(stop).toHaveCSS("font-size", "16.8px")
+    const playing = (await stop.boundingBox())!
+    expect(playing.width).toBeCloseTo(105.6, 1)
+    expect(playing.height).toBeCloseTo(38.4, 1)
+    await expect(stop).toHaveCSS(
+      "background-image",
+      /^linear-gradient\(90deg, rgb\(50, 142, 255\)(?: 0%)?, rgb\(28, 100, 234\)(?: 100%)?\)$/,
+    )
+    await page.screenshot({ path: info.outputPath("quick-replay-playing.png") })
+    await stop.click()
+    await expect(stop).toHaveCount(0)
+    await page.getByRole("button", { name: "查看报告", exact: true }).click()
+    await expect(play).toBeVisible()
+    await play.click()
+    await page.clock.fastForward(61000)
     await expect(play).toBeVisible()
     expect(data.errors).toEqual([])
   })
@@ -1530,7 +1533,7 @@ test("edited plans use the observed confirm_with_edits contract", async ({ page 
   })
 })
 
-test("legacy case links remain read-only and create quick drafts", async ({ page }) => {
+test("legacy case links remain read-only and only offer playback", async ({ page }) => {
   const data = await prepare(page, "completed", false)
   await page.goto(`/general-deepinsight/cases/${code}`)
   await expect(page).toHaveURL(new RegExp(`/general-deepinsight/cases/${code}`))
@@ -1539,9 +1542,9 @@ test("legacy case links remain read-only and create quick drafts", async ({ page
   await expect(page.getByRole("button", { name: "修改文章", exact: true })).toHaveCount(0)
   await expect(page.getByRole("button", { name: "删除案例", exact: true })).toHaveCount(0)
   expect(data.requests.filter((request) => request.path.endsWith(`/cases/${code}`))).toHaveLength(1)
-  await page.getByRole("button", { name: "做同款", exact: true }).click()
-  await expect(page).toHaveURL(/\/new-session\?draftId=/)
-  await expect(page.getByRole("textbox", { name: "请告诉您要研究的问题？", exact: true })).toHaveValue("研究中文数据治理")
+  const toolbar = page.getByRole("group", { name: "回放操作" })
+  await expect(toolbar.getByRole("button")).toHaveCount(1)
+  await expect(toolbar.getByRole("button", { name: "看回放", exact: true })).toBeVisible()
   expect(
     data.requests.filter((request) => request.method === "POST" && request.path.endsWith("/sessions")),
   ).toHaveLength(0)

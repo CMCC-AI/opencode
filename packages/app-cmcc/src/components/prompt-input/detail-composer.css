@@ -1,0 +1,102 @@
+@media (min-width: 768px) {
+  form[data-component="session-composer"][data-detail-composer] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: end;
+    min-height: 0;
+    border-color: #d7dde7;
+    border-radius: 22px;
+    background: #fff;
+    box-shadow: none;
+  }
+
+  form[data-component="session-composer"][data-detail-composer]:focus-within {
+    border-color: #d7dde7;
+    box-shadow: none;
+  }
+
+  [data-detail-composer] > * {
+    grid-column: 1 / -1;
+  }
+
+  [data-detail-composer] > [data-slot="composer-editor"] {
+    min-width: 0;
+    min-height: 68px;
+  }
+
+  form[data-component="session-composer"][data-detail-composer]
+    :is([data-component="prompt-input"], [data-component="session-composer-text"]) {
+    font-size: 15px;
+    line-height: 22px;
+  }
+
+  [data-detail-composer] [data-component="session-composer-text"] {
+    color: #929aa6;
+  }
+
+  [data-detail-composer] > [data-slot="composer-toolbar"] {
+    min-width: 0;
+    height: 48px;
+    padding-inline: 48px 8px;
+  }
+
+  [data-detail-composer] [data-slot="composer-controls"] {
+    justify-content: flex-end;
+  }
+
+  [data-detail-composer] [data-slot="composer-more"] {
+    position: absolute;
+    inset-inline-start: 12px;
+    display: flex;
+    align-self: center;
+  }
+
+  [data-detail-composer] [data-action="prompt-cmcc-actions"] {
+    --icon-base: #2563eb;
+  }
+
+  [data-detail-composer] .cmcc-send-button[data-send-mode="send"]:disabled {
+    background: #ededee;
+    box-shadow: none;
+    opacity: 1;
+  }
+
+  [data-detail-composer] .cmcc-send-button[data-send-mode="send"]:disabled img {
+    filter: brightness(0);
+    opacity: 0.45;
+  }
+
+  form[data-component="session-composer"][data-detail-composer]:not([data-expanded]) {
+    grid-template-columns: 48px minmax(0, 1fr) minmax(0, max-content);
+    align-items: center;
+    border-radius: 25px;
+  }
+
+  [data-detail-composer]:not([data-expanded]) > [data-slot="composer-editor"] {
+    grid-column: 2;
+    min-height: 0;
+  }
+
+  [data-detail-composer]:not([data-expanded]) [data-slot="composer-editor-scroll"] {
+    max-height: 22px;
+    overflow: hidden;
+  }
+
+  [data-detail-composer]:not([data-expanded])
+    :is([data-component="prompt-input"], [data-component="session-composer-text"]) {
+    min-height: 22px;
+    padding: 0;
+    white-space: pre;
+  }
+
+  [data-detail-composer]:not([data-expanded]) > [data-slot="composer-toolbar"] {
+    grid-column: 3;
+    padding-inline-start: 8px;
+  }
+}
+
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  [data-detail-composer] {
+    transition: border-radius 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}

@@ -50,6 +50,7 @@ export function ZhengqiTeamTab() {
       </section>
 
       <WorkbenchTeamPanel
+        replaying={context.replay.isReplaying()}
         dag={
           <SerialAgentDag
             label="政企分析 DAG"

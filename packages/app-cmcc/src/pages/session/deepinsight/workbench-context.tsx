@@ -664,8 +664,7 @@ export function DeepInsightWorkbenchProvider(
       deepInsightProgress(
         workbench().agents,
         researchRoute(),
-        (replayState.playing ? workbench().overviewStatus === "running" : running()) ||
-          !workbench().artifacts.some((item) => item.filename === "35-report.pdf"),
+        running() || !workbench().artifacts.some((item) => item.filename === "35-report.pdf"),
       ),
     selectedAgentId: () => state.selectedAgentId,
     selectAgent(agentId) {

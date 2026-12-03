@@ -1,4 +1,3 @@
-import { useNavigate } from "@solidjs/router"
 import { WorkbenchReplayToolbar } from "../agent-workbench/replay-toolbar"
 import { For, Match, Show, Switch, createEffect } from "solid-js"
 import { createStore } from "solid-js/store"
@@ -17,9 +16,8 @@ const TABS: Array<{ id: MstockTab; label: string }> = [
   { id: "visual", label: "可视化报告" },
 ]
 
-export function MstockResultsPanel(props: { onCreateSame?: () => void; readOnly?: boolean } = {}) {
+export function MstockResultsPanel() {
   const context = useMstockWorkbench()
-  const navigate = useNavigate()
   const [state, setState] = createStore({ active: "team" as MstockTab, manualReplayTab: false })
   let wasReplaying = false
 
@@ -66,12 +64,6 @@ export function MstockResultsPanel(props: { onCreateSame?: () => void; readOnly?
   }
   const showReplayBar = () => context.replay.canReplay() || context.replay.isPreparing() || context.replay.isReplaying()
 
-  const createSame = () => {
-    if (context.replay.isPreparing() || context.replay.isReplaying()) return
-    if (props.onCreateSame) return props.onCreateSame()
-    navigate("/mstock?fresh=1")
-  }
-
   return (
     <div class="workbench-results @container relative flex size-full min-w-0 flex-col">
       <nav
@@ -111,14 +103,9 @@ export function MstockResultsPanel(props: { onCreateSame?: () => void; readOnly?
       </div>
       <Show when={showReplayBar()}>
         <WorkbenchReplayToolbar
-          badge="多"
-          name="多股对比"
           preparing={context.replay.isPreparing()}
           playing={context.replay.isReplaying()}
-          stage={replayStageLabel(context.replay.stage())}
-          progress={context.replay.progress()}
           onReplay={toggleReplay}
-          onCreateSame={props.readOnly ? undefined : createSame}
         />
       </Show>
     </div>
@@ -128,11 +115,4 @@ export function MstockResultsPanel(props: { onCreateSame?: () => void; readOnly?
 function replayTab(stage: DeepTradingReplayStage): MstockTab {
   if (stage === "files" || stage === "text" || stage === "visual") return stage
   return "team"
-}
-
-function replayStageLabel(stage: DeepTradingReplayStage) {
-  if (stage === "files") return "整理文件"
-  if (stage === "text") return "撰写报告"
-  if (stage === "visual") return "生成可视化"
-  return "多股对比分析"
 }

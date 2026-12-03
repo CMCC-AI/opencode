@@ -12,15 +12,10 @@ import type { DockApiCaseArtifact, DockApiCaseSnapshot, DockApiLoadedCase } from
 import { useDockApi } from "@/context/dockapi"
 import { CaseDeleteDialog } from "@/components/case-delete-dialog"
 import { PdfPreview } from "@/components/pdf-preview-lazy"
-import { useServer } from "@/context/server"
-import { useServerSDK } from "@/context/server-sdk"
-import { useTabs } from "@/context/tabs"
-import { useResearchHome } from "@/pages/general-deepinsight/research-home"
 import type {
   DeepTradingArtifactSource,
   DeepTradingArtifactContent,
 } from "@/pages/session/deeptrading/workbench-context"
-import { cmccArtifactWorkspace, cmccEnsureWorkspace, cmccRememberConversationWorkspace } from "@/utils/cmcc-workspace"
 import { CMCC_CASES_UPDATED_EVENT, cmccCaseCategoryByAgentType } from "@/utils/cmcc-cases"
 import { Persist, persisted } from "@/utils/persist"
 import { showToast } from "@/utils/toast"
@@ -28,6 +23,7 @@ import { CASE_REPLAY_DURATION_MS, caseReplayFrame, compileCaseReplay } from "./r
 import { loadCaseData } from "./load-case"
 import type { DedicatedCaseProps } from "./dedicated-case-layout"
 import { DEEPINSIGHT_LEAD_AGENT, shouldUseDeepInsightPage } from "@/pages/session/deepinsight/page-selection"
+import { WorkbenchReplayToolbar } from "@/pages/session/agent-workbench/replay-toolbar"
 import {
   CASE_FILE_PANEL_DEFAULT_WIDTH,
   caseFilePanelMaxWidth,
@@ -110,40 +106,8 @@ export function CmccCaseDetailRoute() {
 }
 
 function CaseDetailContent(props: { value: LoadedCase }) {
-  const openResearch = useResearchHome()
   const navigate = useNavigate()
   const dockapi = useDockApi()
-  const server = useServer()
-  const serverSDK = useServerSDK()
-  const tabs = useTabs()
-  const createSame = () => {
-    if (props.value.detail.agentType === "deepinsight" || props.value.detail.rootAgent === DEEPINSIGHT_LEAD_AGENT) {
-      openResearch("deep", props.value.detail.query)
-      return
-    }
-    if (props.value.detail.agentType === "mstock" || props.value.detail.rootAgent === "mstock/mstock") { navigate("/mstock?fresh=1"); return }
-    const query = props.value.detail.query.trim()
-    const directory = dockapi.workspace?.directoryPath
-    const artifactDirectory = cmccArtifactWorkspace(directory)
-    if (!query || !directory || !artifactDirectory || !tabs.ready()) {
-      showToast({ variant: "error", title: "无法创建同款会话", description: "查询内容或用户工作目录尚未准备完成。" })
-      return
-    }
-    tabs.newDraft(
-      { server: server.key, directory, artifactDirectory, expertID: props.value.detail.agentType },
-      query,
-      { agent: props.value.detail.rootAgent },
-    )
-    cmccRememberConversationWorkspace(directory)
-    server.projects.touch(directory)
-    void cmccEnsureWorkspace(
-      artifactDirectory,
-      (path) => serverSDK().client.file.createDirectory({ path }, { throwOnError: true }),
-      serverSDK().scope,
-    ).catch((error) => {
-      showToast({ variant: "error", title: "无法准备会话产物目录", description: error instanceof Error ? error.message : String(error) })
-    })
-  }
   const [state, setState] = createStore({ deleteOpen: false })
   const source = createCaseArtifactSource(props.value.previewBaseUrl)
   const category = cmccCaseCategoryByAgentType(props.value.detail.agentType)?.code
@@ -195,7 +159,7 @@ function CaseDetailContent(props: { value: LoadedCase }) {
     return (
       <>
         <Suspense fallback={<div class="flex size-full items-center justify-center text-[13px] text-[#8b94a7]">正在加载案例详情...</div>}>
-          <View snapshot={() => props.value.snapshot} artifactSource={source} header={header} onCreateSame={createSame} />
+          <View snapshot={() => props.value.snapshot} artifactSource={source} header={header} />
         </Suspense>
         {deleteDialog}
       </>
@@ -220,10 +184,6 @@ function GenericCaseLayout(props: {
   header: JSX.Element
   historyStyle?: boolean
 }) {
-  const dockapi = useDockApi()
-  const server = useServer()
-  const serverSDK = useServerSDK()
-  const tabs = useTabs()
   const navigate = useNavigate()
   const timeline = compileCaseReplay(props.value.snapshot)
   const [state, setState] = createStore({
@@ -272,34 +232,10 @@ function GenericCaseLayout(props: {
     visibleSessions().find((session) => session.id === state.selectedSessionId),
   )
 
-  const createSame = () => {
-    const query = props.value.detail.query.trim()
-    const directory = dockapi.workspace?.directoryPath
-    const artifactDirectory = cmccArtifactWorkspace(directory)
-    if (!query || !directory || !artifactDirectory || !tabs.ready()) {
-      showToast({ variant: "error", title: "无法创建同款会话", description: "查询内容或用户工作目录尚未准备完成。" })
-      return
-    }
-    tabs.newDraft(
-      { server: server.key, directory, artifactDirectory, expertID: props.value.detail.agentType },
-      query,
-      { agent: props.value.detail.rootAgent },
-    )
-    cmccRememberConversationWorkspace(directory)
-    server.projects.touch(directory)
-    void cmccEnsureWorkspace(
-      artifactDirectory,
-      (path) => serverSDK().client.file.createDirectory({ path }, { throwOnError: true }),
-      serverSDK().scope,
-    ).catch((error) => {
-      showToast({ variant: "error", title: "无法准备会话产物目录", description: error instanceof Error ? error.message : String(error) })
-    })
-  }
-
   if (props.historyStyle) {
     return (
-      <div class="relative flex size-full min-h-0 flex-col overflow-hidden bg-v2-background-bg-base">
-        <header class="flex h-12 shrink-0 items-center gap-2 border-b border-v2-border-border-base bg-v2-background-bg-base px-3">
+      <div class="relative flex size-full min-h-0 flex-col overflow-hidden bg-[var(--cmcc-home-background)]">
+        <header class="flex h-12 shrink-0 items-center gap-2 border-b border-v2-border-border-base px-3">
           <button
             type="button"
             aria-label="返回案例库"
@@ -341,7 +277,7 @@ function GenericCaseLayout(props: {
         </header>
 
         <div class="flex min-h-0 flex-1 overflow-hidden pb-[72px]">
-          <main class="min-w-0 flex-1 overflow-y-auto bg-v2-background-bg-base px-4 py-5 max-sm:px-2">
+          <main class="min-w-0 flex-1 overflow-y-auto px-4 py-5 max-sm:px-2">
               <DataProvider data={data()} directory="case://workspace" onNavigateToSession={(id) => setState("selectedSessionId", id)}>
               <div role="log" data-slot="session-turn-list" class="mx-auto flex w-full max-w-[800px] flex-col px-4">
                 <For each={userMessages()}>
@@ -380,18 +316,16 @@ function GenericCaseLayout(props: {
           />
         </div>
 
-        <CaseReplayControls
+        <WorkbenchReplayToolbar
           playing={state.playing}
-          progress={state.progress}
           onReplay={() => (state.playing ? stop() : start())}
-          onCreateSame={createSame}
         />
       </div>
     )
   }
 
   return (
-    <div class="relative flex size-full min-h-0 flex-col overflow-hidden bg-[#f7f8fb]">
+    <div class="relative flex size-full min-h-0 flex-col overflow-hidden bg-[var(--cmcc-home-background)]">
       {props.header}
       <div class="flex h-11 shrink-0 items-center gap-2 border-b border-[#e1e5ed] bg-white px-4">
         <button type="button" data-selected={state.view === "process" ? "" : undefined} class="h-8 rounded-[6px] px-4 text-[12px] text-[#7a8498] data-[selected]:bg-[#edf3ff] data-[selected]:text-[#3474e8]" onClick={() => setState("view", "process")}>分析过程</button>
@@ -412,7 +346,7 @@ function GenericCaseLayout(props: {
                 </For>
               </div>
             </aside>
-            <div class="min-h-0 flex-1 overflow-y-auto bg-[#f7f8fb] px-5 py-5 max-sm:px-3">
+            <div class="min-h-0 flex-1 overflow-y-auto px-5 py-5 max-sm:px-3">
               <DataProvider
                 data={data()}
                 directory="case://workspace"
@@ -440,56 +374,10 @@ function GenericCaseLayout(props: {
           </div>
         </Show>
       </div>
-      <CaseReplayControls
+      <WorkbenchReplayToolbar
         playing={state.playing}
-        progress={state.progress}
         onReplay={() => (state.playing ? stop() : start())}
-        onCreateSame={createSame}
       />
-    </div>
-  )
-}
-
-function CaseReplayControls(props: {
-  playing: boolean
-  progress: number
-  onReplay: () => void
-  onCreateSame: () => void
-}) {
-  return (
-    <div class="pointer-events-none absolute inset-x-0 bottom-3 z-30 flex justify-center px-3">
-      <div class="pointer-events-auto flex max-w-full items-center gap-3 rounded-[18px] border border-[#dfe5ef] bg-white/95 px-2.5 py-2 shadow-[0_8px_24px_rgba(29,45,78,0.14)] backdrop-blur">
-        <div class="flex items-center gap-2 whitespace-nowrap text-[13px] font-semibold text-[#2563eb]">
-          <span class="flex size-[26px] items-center justify-center rounded-[8px] bg-[#eff6ff] text-[14px] font-bold shadow-[inset_0_0_0_1px_#bfdbfe]">
-            深
-          </span>
-          <strong class="hidden sm:inline">深度洞察</strong>
-        </div>
-        <Show when={props.playing}>
-          <div class="h-[5px] w-[72px] overflow-hidden rounded-full bg-[#eef2ff]">
-            <span
-              class="block h-full rounded-full bg-[#4d78eb] transition-[width] duration-300"
-              style={{ width: `${Math.round(props.progress * 100)}%` }}
-            />
-          </div>
-        </Show>
-        <button
-          type="button"
-          class="h-9 rounded-[18px] bg-[#eff6ff] px-5 text-[14px] font-bold text-[#3b82f6]"
-          onClick={props.onReplay}
-        >
-          {props.playing ? "停止回放" : "看回放"}
-        </button>
-        <Show when={!props.playing}>
-          <button
-            type="button"
-            class="h-9 rounded-[18px] bg-[#eff6ff] px-5 text-[14px] font-bold text-[#3b82f6]"
-            onClick={props.onCreateSame}
-          >
-            做同款
-          </button>
-        </Show>
-      </div>
     </div>
   )
 }
@@ -772,7 +660,7 @@ function GenericCaseFiles(props: {
 }) {
   const [state, setState] = createStore({ selected: undefined as DockApiCaseArtifact | undefined })
   return (
-    <div class="size-full overflow-y-auto bg-[#f7f8fb] p-4">
+    <div class="size-full overflow-y-auto p-4">
       <Show when={props.artifacts.length} fallback={<div class="py-24 text-center text-[13px] text-[#929bad]">该案例没有产物文件</div>}>
         <Show when={state.selected} keyed fallback={
           <div class="mx-auto grid w-full max-w-[920px] grid-cols-2 gap-3 max-md:grid-cols-1">

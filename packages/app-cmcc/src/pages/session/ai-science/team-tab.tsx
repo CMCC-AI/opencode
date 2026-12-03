@@ -47,6 +47,7 @@ export function AiScienceTeamTab() {
       </section>
 
       <WorkbenchTeamPanel
+        replaying={context.replay.isReplaying()}
         dagMinHeight={AI_SCIENCE_DAG_LEVELS.length * 42}
         dag={
           <section aria-label="AI for Science DAG" class="min-h-0 overflow-hidden bg-white px-3 py-1">

@@ -69,7 +69,6 @@ function LangGraphHistory(props: { id: string }) {
           small
           editing={false}
           onNew={noop}
-          onSame={noop}
           onStop={noop}
           onStart={noop}
           onEdit={noop}

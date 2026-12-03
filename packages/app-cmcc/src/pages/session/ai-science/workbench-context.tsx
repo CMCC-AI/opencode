@@ -508,9 +508,7 @@ export function AiScienceWorkbenchProvider(
     })
   })
   const progressPercent = createMemo(() =>
-    replayState.playing
-      ? Math.round(replayState.progress * 100)
-      : aiScienceProgress({ nodes: workbench().agents, overviewStatus: workbench().overviewStatus }),
+    aiScienceProgress({ nodes: workbench().agents, overviewStatus: workbench().overviewStatus }),
   )
 
   createEffect(

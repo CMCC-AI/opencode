@@ -1,17 +1,7 @@
 import { For, Match, Show, Switch, createEffect } from "solid-js"
 import { WorkbenchReplayToolbar } from "../agent-workbench/replay-toolbar"
 import { createStore } from "solid-js/store"
-import { useDockApi } from "@/context/dockapi"
-import { useServer } from "@/context/server"
-import { useServerSDK } from "@/context/server-sdk"
-import { useTabs } from "@/context/tabs"
-import {
-  cmccArtifactWorkspace,
-  cmccEnsureWorkspace,
-  cmccRememberConversationWorkspace,
-} from "@/utils/cmcc-workspace"
 import { showToast } from "@/utils/toast"
-import { DEEPTRADING_EXPERT_ID, DEEPTRADING_LEAD_AGENT } from "./config"
 import { DeepTradingFilesTab, DeepTradingTextReportTab, DeepTradingVisualReportTab } from "./report-tabs"
 import type { DeepTradingReplayStage } from "./replay"
 import { DeepTradingTeamTab } from "./team-tab"
@@ -26,12 +16,8 @@ const TABS: Array<{ id: DeepTradingTab; label: string }> = [
   { id: "visual", label: "可视化报告" },
 ]
 
-export function DeepTradingResultsPanel(props: { readOnly?: boolean } = {}) {
+export function DeepTradingResultsPanel() {
   const context = useDeepTradingWorkbench()
-  const dockapi = useDockApi()
-  const server = useServer()
-  const serverSDK = useServerSDK()
-  const tabs = useTabs()
   const [state, setState] = createStore({ active: "team" as DeepTradingTab, manualReplayTab: false })
   let wasReplaying = false
 
@@ -81,46 +67,6 @@ export function DeepTradingResultsPanel(props: { readOnly?: boolean } = {}) {
   const showReplayBar = () =>
     context.replay.canReplay() || context.replay.isPreparing() || context.replay.isReplaying()
 
-  const createSame = () => {
-    if (context.replay.isPreparing() || context.replay.isReplaying()) return
-
-    const query = context.workbench().query.trim()
-    if (!query) {
-      showToast({ variant: "default", title: "暂无可复用的查询内容" })
-      return
-    }
-
-    const directory = dockapi.workspace?.directoryPath
-    const artifactDirectory = cmccArtifactWorkspace(directory)
-    if (!directory || !artifactDirectory || !tabs.ready()) {
-      showToast({
-        variant: "error",
-        title: "无法创建同款会话",
-        description: "当前用户工作目录尚未准备完成。",
-      })
-      return
-    }
-
-    tabs.newDraft(
-      { server: server.key, directory, artifactDirectory, expertID: DEEPTRADING_EXPERT_ID },
-      query,
-      { agent: DEEPTRADING_LEAD_AGENT },
-    )
-    cmccRememberConversationWorkspace(directory)
-    server.projects.touch(directory)
-    void cmccEnsureWorkspace(
-      artifactDirectory,
-      (path) => serverSDK().client.file.createDirectory({ path }, { throwOnError: true }),
-      serverSDK().scope,
-    ).catch((error) => {
-      showToast({
-        variant: "error",
-        title: "无法准备会话产物目录",
-        description: error instanceof Error ? error.message : String(error),
-      })
-    })
-  }
-
   return (
     <div class="workbench-results @container relative flex size-full min-w-0 flex-col">
       <nav
@@ -160,14 +106,9 @@ export function DeepTradingResultsPanel(props: { readOnly?: boolean } = {}) {
       </div>
       <Show when={showReplayBar()}>
         <WorkbenchReplayToolbar
-          badge="深"
-          name="深度洞察"
           preparing={context.replay.isPreparing()}
           playing={context.replay.isReplaying()}
-          stage={replayStageLabel(context.replay.stage())}
-          progress={context.replay.progress()}
           onReplay={toggleReplay}
-          onCreateSame={props.readOnly ? undefined : createSame}
         />
       </Show>
     </div>
@@ -177,11 +118,4 @@ export function DeepTradingResultsPanel(props: { readOnly?: boolean } = {}) {
 function replayTab(stage: DeepTradingReplayStage) {
   if (stage === "files" || stage === "text" || stage === "visual") return stage
   return "team"
-}
-
-function replayStageLabel(stage: DeepTradingReplayStage) {
-  if (stage === "files") return "整理文件"
-  if (stage === "text") return "撰写报告"
-  if (stage === "visual") return "生成可视化"
-  return "分析团队"
 }

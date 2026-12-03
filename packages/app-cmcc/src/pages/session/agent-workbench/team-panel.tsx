@@ -19,16 +19,19 @@ function clampDetails(value: number, height: number) {
 export function WorkbenchTeamPanel(props: {
   dag: JSX.Element
   progress: JSX.Element
+  replaying: boolean
   details: JSX.Element
   stacked?: boolean
   dagMinHeight?: number
 }) {
   const frame = "min-h-0 flex-1 overflow-hidden rounded-[8px] border border-[#dfe4ed] bg-white"
+  // Keep the progress grid row in place without rendering its contents during replay.
+  const progress = () => (props.replaying ? <div aria-hidden="true" /> : props.progress)
   if (useContext(MobileHistoryContext)) {
     return (
       <div data-workbench-team-panel class={`${frame} grid grid-rows-[minmax(0,1fr)_auto]`}>
         {props.dag}
-        {props.progress}
+        {progress()}
       </div>
     )
   }
@@ -81,7 +84,7 @@ export function WorkbenchTeamPanel(props: {
       }}
     >
       {props.dag}
-      {props.progress}
+      {progress()}
       <div class="relative z-10 hidden h-0 shrink-0 md:block">
         <div
           role="separator"

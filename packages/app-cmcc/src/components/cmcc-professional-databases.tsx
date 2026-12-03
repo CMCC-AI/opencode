@@ -1,16 +1,17 @@
-import { createMemo, createSignal, For, Show, type Component } from "solid-js"
-import { CmccPromptPanel } from "./cmcc-prompt-panel"
+import { createSignal, createUniqueId, For, onCleanup, onMount, Show, type Component } from "solid-js"
+import { Portal } from "solid-js/web"
 import { Icon } from "@opencode-ai/ui/icon"
 import { DropdownMenu } from "@opencode-ai/ui/dropdown-menu"
 import { createStore } from "solid-js/store"
 import { CMCC_TEAM_EXPERTS, cmccExpertChineseName, cmccTeamAvatarUrl, type TeamExpert } from "@/utils/cmcc-experts"
 import academicIcon from "../assets/professional-databases/academic.png"
 import bochaIcon from "../assets/professional-databases/bocha.svg"
-import byteSearchIcon from "../assets/professional-databases/byte-search.svg"
+import lookupIcon from "../assets/professional-databases/lookup.svg"
 import githubIcon from "../assets/professional-databases/github.svg"
 import ifindIcon from "../assets/professional-databases/ifind.png"
-import sogouIcon from "../assets/professional-databases/sogou.svg"
 import tianyanchaIcon from "../assets/professional-databases/tianyancha.png"
+import lingxiAvatar from "../assets/chat/draft-lingxi.png"
+import "./cmcc-professional-databases.css"
 
 export type CmccProfessionalDatabase = {
   id: string
@@ -55,28 +56,12 @@ export const CMCC_PROFESSIONAL_DATABASES: CmccProfessionalDatabase[] = [
     icon: githubIcon,
   },
   {
-    id: "bocha",
-    name: "博查搜索",
+    id: "web-search",
+    name: "网络搜索",
     description: "聚合互联网网页、新闻与实时信息",
     detail: "搜索公开网页、新闻和实时信息，适合事实核验、资讯追踪与综合调研。",
-    prompt: "帮我用博查搜索汇总今天人工智能领域的重要新闻，并标注信息来源",
+    prompt: "帮我用网络搜索汇总今天人工智能领域的重要新闻，并标注信息来源",
     icon: bochaIcon,
-  },
-  {
-    id: "sogou",
-    name: "搜狗搜索",
-    description: "中文网页、资讯与内容搜索",
-    detail: "检索中文互联网网页与资讯内容，适合查找中文资料和热点信息。",
-    prompt: "帮我用搜狗搜索整理近期关于低空经济的政策和行业动态",
-    icon: sogouIcon,
-  },
-  {
-    id: "byte-search",
-    name: "字节搜索",
-    description: "网页、新闻与多类型互联网内容搜索",
-    detail: "搜索网页、新闻及多类型公开内容，适合快速获取实时信息与多来源资料。",
-    prompt: "帮我用字节搜索汇总最近一周生成式 AI 产品的重要更新",
-    icon: byteSearchIcon,
   },
 ]
 
@@ -99,7 +84,7 @@ export const CmccPromptActionMenu: Component<CmccPromptActionMenuProps> = (props
     <PromptActionItem icon="link" label={props.researchMode === "quick" ? "上传文档" : "添加文件和图片"} onClick={props.onAttach} />
     <Show when={props.researchMode !== "quick"}><PromptActionItem icon="folder" label="添加文件夹" onClick={props.onFolder} /></Show>
     <Show when={!props.researchMode}>
-    <PromptActionItem icon="archive" label="专业数据库" active onClick={props.onProfessionalDatabases} />
+    <PromptActionItem icon="archive" label="专业数据库" onClick={props.onProfessionalDatabases} />
     <ExpertTeamMenu onSelect={props.onExpert} selected={props.selectedExpert} />
     <Show when={props.onKnowledge}>
       {(onKnowledge) => <PromptActionItem icon="brain" label="知识库" arrow onClick={onKnowledge()} />}
@@ -111,7 +96,6 @@ export const CmccPromptActionMenu: Component<CmccPromptActionMenuProps> = (props
 type PromptActionItemProps = {
   icon: "link" | "brain" | "mcp" | "archive" | "task" | "folder"
   label: string
-  active?: boolean
   arrow?: boolean
   onClick: () => void
 }
@@ -179,7 +163,6 @@ function PromptActionItem(props: PromptActionItemProps) {
     <button
       type="button"
       class="flex h-9 w-full items-center gap-2 rounded-[7px] px-3 text-left text-[13px] leading-5 text-v2-text-text-base hover:bg-v2-overlay-simple-overlay-hover"
-      classList={{ "bg-v2-background-bg-layer-02": props.active }}
       onClick={props.onClick}
     >
       <Icon name={props.icon} class="size-4 shrink-0 text-v2-icon-icon-muted" />
@@ -197,78 +180,62 @@ type CmccProfessionalDatabasesDialogProps = {
 }
 
 export const CmccProfessionalDatabasesDialog: Component<CmccProfessionalDatabasesDialogProps> = (props) => {
-  const [activeID, setActiveID] = createSignal(CMCC_PROFESSIONAL_DATABASES[0].id)
-  const active = createMemo(
-    () => CMCC_PROFESSIONAL_DATABASES.find((database) => database.id === activeID()) ?? CMCC_PROFESSIONAL_DATABASES[0],
-  )
+  const [active, setActive] = createSignal(CMCC_PROFESSIONAL_DATABASES[0])
+  const titleID = createUniqueId()
+  let modal!: HTMLDialogElement
+  onMount(() => modal.showModal())
+  onCleanup(() => modal.close())
 
   return (
-    <CmccPromptPanel title="专业数据库" onClose={props.onClose}>
-      <div class="p-3">
-        <div class="flex min-h-0 overflow-hidden rounded-[12px] border border-v2-border-border-base bg-v2-background-bg-base max-md:flex-col">
-          <div class="max-h-[220px] shrink-0 overflow-y-auto border-v2-border-border-base p-2 md:max-h-none md:w-[305px] md:border-r">
-            <For each={CMCC_PROFESSIONAL_DATABASES}>
-              {(database) => (
-                <button
-                  type="button"
-                  class="flex w-full items-start gap-3 rounded-[10px] px-3 py-3 text-left hover:bg-v2-overlay-simple-overlay-hover"
-                  classList={{ "bg-v2-background-bg-layer-02": active().id === database.id }}
-                  onClick={() => setActiveID(database.id)}
-                >
-                  <DatabaseMark database={database} />
-                  <div class="min-w-0 flex-1">
-                    <div class="truncate text-[13px] font-medium leading-5 text-v2-text-text-base">{database.name}</div>
-                    <div class="mt-1 line-clamp-2 text-[12px] leading-5 text-v2-text-text-muted">
-                      {database.description}
-                    </div>
-                  </div>
-                </button>
-              )}
-            </For>
-          </div>
-
-          <div class="min-h-0 flex-1 overflow-y-auto">
-            <div class="flex h-12 items-center justify-between border-b border-v2-border-border-base px-4">
-              <span class="text-[15px] font-medium leading-5 text-v2-text-text-base">示例</span>
-              <button
-                type="button"
-                class="h-8 rounded-[8px] bg-v2-background-bg-layer-02 px-3 text-[13px] font-medium leading-5 text-v2-text-text-base hover:bg-v2-overlay-simple-overlay-hover"
-                onClick={() => props.onTry(active())}
-              >
-                去试试
-              </button>
-            </div>
-
-            <div class="flex flex-col gap-4 px-8 py-5 max-sm:px-4">
-              <div class="ml-auto max-w-[360px] rounded-[12px] bg-v2-background-bg-layer-02 px-4 py-3 text-[15px] leading-6 text-v2-text-text-base">
-                {active().prompt}
-              </div>
-              <p class="text-[15px] leading-7 text-v2-text-text-base">
-                我来帮你查询相关数据。让我先查看可用的数据库 API。
-              </p>
-              <div class="flex h-11 items-center gap-2 rounded-[8px] border border-v2-border-border-base px-3 text-[13px] leading-5 text-v2-text-text-muted">
-                <Icon name="archive" class="size-4 shrink-0 text-v2-icon-icon-muted" />
-                <span class="min-w-0 truncate">查找相关数据库</span>
-                <span class="shrink-0 text-v2-text-text-faint">|</span>
-                <span class="min-w-0 truncate">{active().name}</span>
-                <Icon name="chevron-right" size="small" class="ml-auto size-3.5 shrink-0 text-v2-icon-icon-muted" />
-              </div>
-              <p class="text-[15px] leading-7 text-v2-text-text-base">{active().detail}</p>
-            </div>
-          </div>
+    <Portal>
+      <dialog
+        ref={modal} class="cmcc-db-dialog" aria-labelledby={titleID}
+        onCancel={(event) => { event.preventDefault(); props.onClose() }}
+        on:keydown={(event) => {
+          if (event.key !== "Escape") return
+          event.preventDefault()
+          event.stopPropagation()
+          props.onClose()
+        }}
+        onClick={(event) => { if (event.target === modal) props.onClose() }}
+      >
+        <header class="cmcc-db-header">
+          <h2 id={titleID}>专业数据库</h2>
+          <button type="button" aria-label="关闭专业数据库" onClick={props.onClose}><Icon name="close" /></button>
+        </header>
+        <div class="cmcc-db-list" role="group" aria-label="数据库列表">
+          <For each={CMCC_PROFESSIONAL_DATABASES}>{(database) => (
+            <button type="button" aria-pressed={active() === database} onClick={() => setActive(database)}>
+              <img src={database.icon} alt="" draggable={false} />
+              <span>
+                <strong>{database.name}</strong>
+                <small>{database.description}</small>
+              </span>
+            </button>
+          )}</For>
         </div>
-      </div>
-    </CmccPromptPanel>
-  )
-}
-
-function DatabaseMark(props: { database: CmccProfessionalDatabase }) {
-  return (
-    <img
-      src={props.database.icon}
-      alt=""
-      class="size-10 shrink-0 rounded-[10px] object-cover shadow-sm"
-      draggable={false}
-    />
+        <Show when={active()} keyed>{(database) => (
+          <section class="cmcc-db-example" aria-label="示例">
+            <p class="cmcc-db-question">{database.prompt}</p>
+            <details open class="cmcc-db-process">
+              <summary>
+                <img src={lingxiAvatar} alt="" />
+                <span>灵犀</span><span class="cmcc-db-process-label">过程消息</span><Icon name="chevron-down" size="small" />
+              </summary>
+              <p>我来帮你查询相关数据。让我先查看可用的数据库 API。</p>
+              <div class="cmcc-db-lookup">
+                <img src={lookupIcon} alt="" />
+                <span>查找相关数据库</span><span>{database.name}</span>
+                <Icon name="chevron-right" size="small" />
+              </div>
+            </details>
+            <p>{database.detail}</p>
+          </section>
+        )}</Show>
+        <footer class="cmcc-db-footer">
+          <button type="button" onClick={() => props.onTry(active())}>去试试</button>
+        </footer>
+      </dialog>
+    </Portal>
   )
 }

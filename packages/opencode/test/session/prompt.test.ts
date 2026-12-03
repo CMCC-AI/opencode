@@ -719,6 +719,26 @@ noLLMServer.instance.skip(
   { config: cfg },
 )
 
+noLLMServer.instance("persists the first user message with an inline mobile image", () =>
+  Effect.gen(function* () {
+    const sessions = yield* Session.Service
+    const prompt = yield* SessionPrompt.Service
+    const chat = yield* sessions.create({})
+    const url = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    yield* prompt.prompt({
+      sessionID: chat.id,
+      agent: "build",
+      model: ref,
+      noReply: true,
+      parts: [{ type: "text", text: "请解读上传的图片" }, { type: "file", mime: "image/png", filename: "first.png", url }],
+    })
+    const messages = yield* sessions.messages({ sessionID: chat.id })
+    expect(messages).toHaveLength(1)
+    expect(messages[0]?.info.role).toBe("user")
+    expect(messages[0]?.parts).toContainEqual(expect.objectContaining({ type: "file", mime: "image/png", filename: "first.png", url }))
+  }), { config: cfg },
+)
+
 it.instance("new uploaded attachment references do not eagerly read document bodies", () =>
   Effect.gen(function* () {
     const { dir } = yield* useServerConfig(providerCfg)

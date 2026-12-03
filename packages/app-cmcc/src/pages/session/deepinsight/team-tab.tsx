@@ -49,6 +49,7 @@ export function DeepInsightTeamTab() {
       </section>
 
       <WorkbenchTeamPanel
+        replaying={context.replay.isReplaying()}
         dagMinHeight={Math.max(432, DEEPINSIGHT_DAG_LEVELS.length * 42)}
         dag={
           <section

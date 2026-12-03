@@ -13,7 +13,7 @@ export default function LocationCase(props: DedicatedCaseProps) {
         label="AI+位置"
         dagRows={DEEPGEO_DAG_LEVELS.length}
         left={<DeepGeoSessionView />}
-        right={<DeepGeoResultsPanel onCreateSame={props.onCreateSame} />}
+        right={<DeepGeoResultsPanel />}
       />
     </DeepGeoSnapshotWorkbenchProvider>
   )

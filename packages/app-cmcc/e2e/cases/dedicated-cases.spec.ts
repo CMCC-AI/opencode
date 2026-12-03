@@ -375,8 +375,10 @@ for (const width of [1440, 390]) {
       await page.getByRole("button", { name: "分析结果", exact: true }).click()
     }
     const results = page.locator(".workbench-results")
-    const toolbar = results.getByRole("group", { name: "回放与同款操作" })
-    await expect(toolbar).toBeVisible()
+    const toolbar = results.getByRole("group", { name: "回放操作" })
+    const play = toolbar.getByRole("button", { name: "看回放", exact: true })
+    await expect(play.locator("img")).toHaveJSProperty("naturalWidth", 74)
+    await expect(toolbar.getByRole("button")).toHaveCount(1)
     const dag = results.locator('section[aria-label$="DAG"]')
     await dag.getByRole("button").last().click({ trial: true })
     await page.route("**/case-preview/**/inspection.html*", route => route.fulfill({
@@ -389,7 +391,9 @@ for (const width of [1440, 390]) {
     const lastLine = frame.contentFrame().getByRole("link", { name: "报告末行" })
     await lastLine.scrollIntoViewIfNeeded()
     const viewport = (await frame.boundingBox())!
-    const dock = (await toolbar.boundingBox())!
+    const dock = (await play.boundingBox())!
+    expect(dock.width).toBeCloseTo(88.8, 1)
+    expect(dock.height).toBeCloseTo(38.4, 1)
     const point = { x: dock.x + dock.width / 2, y: Math.min(viewport.y + viewport.height - 2, dock.y + dock.height / 2) }
     expect(point.y).toBeGreaterThan(dock.y)
     const hits = (selector: string) => page.evaluate(({ x, y, selector }) =>
@@ -399,22 +403,11 @@ for (const width of [1440, 390]) {
       x: viewport.x + 2, y: point.y,
     })).toBe("IFRAME")
     await page.screenshot({ path: info.outputPath("floating-report.png") })
-    await toolbar.getByRole("button", { name: "收起操作条" }).click()
-    const expand = toolbar.getByRole("button", { name: "展开操作条" })
-    await expect(toolbar.getByRole("button")).toHaveCount(1)
-    await expect(expand).toHaveText("巡")
-    await expect(expand).toBeFocused()
-    await expect(expand).toHaveAttribute("aria-expanded", "false")
-    const badge = (await toolbar.boundingBox())!
-    const panel = (await results.boundingBox())!
-    expect(badge.width).toBeLessThanOrEqual(40)
-    expect(panel.x + panel.width - badge.x - badge.width).toBeCloseTo(8, 0)
-    expect(await hits("iframe")).toBe(true)
-    expect(await frame.boundingBox()).toEqual(viewport)
-    await lastLine.click({ trial: true })
-    await page.screenshot({ path: info.outputPath("collapsed-report.png") })
-    await expand.press("Enter")
-    expect(await toolbar.boundingBox()).toEqual(dock)
+    await play.click()
+    await expect(toolbar).toHaveText("停止回放")
+    await expect(results.getByText("分析流程：", { exact: true })).toHaveCount(0)
+    await toolbar.getByRole("button", { name: "停止回放", exact: true }).click()
+    await expect(play).toBeVisible()
     expect(state.errors).toEqual([])
   })
 }
@@ -667,12 +660,13 @@ for (const input of cases) {
     expect((await download).suggestedFilename()).toBeTruthy()
     await page.getByRole("button", { name: "看回放", exact: true }).click()
     await expect(page.getByRole("button", { name: "停止回放", exact: true })).toBeVisible()
+    await expect(page.getByText("分析流程：", { exact: true })).toHaveCount(0)
     if (["government", "inspection"].includes(input.category)) {
       await expect(page.getByText("报告篇幅", { exact: true }).locator("..").locator("strong")).toHaveText("0字")
     }
     await expect(page.getByRole("button", { name: "做同款", exact: true })).toHaveCount(0)
     await page.getByRole("button", { name: "停止回放", exact: true }).click()
-    await expect(page.getByRole("button", { name: "做同款", exact: true })).toBeVisible()
+    await expect(page.getByRole("button", { name: "看回放", exact: true })).toBeVisible()
     if (["government", "inspection"].includes(input.category)) {
       await expect(page.getByText("报告篇幅", { exact: true }).locator("..").locator("strong")).toHaveText("17字")
     }
@@ -706,23 +700,23 @@ test("old ordinary conversations in deep-research keep the generic read-only pag
   await expect(page.getByRole("button", { name: "分析团队", exact: true })).toHaveCount(0)
   await expect(page.locator('[contenteditable="true"]')).toHaveCount(0)
   await expect(page.getByText("案例总览结论", { exact: true })).toBeVisible()
+  const toolbar = page.getByRole("group", { name: "回放操作" })
+  const play = toolbar.getByRole("button", { name: "看回放", exact: true })
+  await expect(play.locator("img")).toHaveJSProperty("naturalWidth", 74)
+  await play.click()
+  await expect(toolbar).toHaveText("停止回放")
+  await toolbar.getByRole("button", { name: "停止回放", exact: true }).click()
+  await expect(play).toBeVisible()
+  await expect(page.getByText("案例总览结论", { exact: true })).toBeVisible()
 })
 
-test("deep research case creates a research draft without sending it", async ({ page }) => {
+test("deep research case previews its Word report without creating a session", async ({ page }) => {
   const input = cases[4]
   const state = await prepare(page, input, { wordReport: true })
   await page.getByRole("button", { name: "文字报告", exact: true }).click()
   await page.getByRole("button", { name: "report.docx", exact: true }).click()
   await expect(page.getByText("案例 Word 正文", { exact: true })).toBeVisible()
-  await page.getByRole("button", { name: "做同款", exact: true }).click()
-  await expect(page).toHaveURL(/\/new-session\?/)
-  await expect(page.locator('[contenteditable="true"]')).toContainText("案例原始查询")
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem("opencode.global.dat:tabs")))
-    .toContain(`"agent":"${input.lead}"`)
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem("opencode.global.dat:tabs")))
-    .toContain('"expertID":"deepinsight"')
+  await expect(page.getByRole("group", { name: "回放操作" }).getByRole("button")).toHaveCount(1)
   expect(state.apiRequests.filter((value) => value.startsWith("POST /session"))).toEqual([])
 })
 
@@ -805,17 +799,16 @@ test("replay catches up, respects manual tabs and restores the completed snapsho
   await page.getByRole("button", { name: "看回放", exact: true }).click()
   await expect(page.getByText("报告篇幅", { exact: true }).locator("..").locator("strong")).toHaveText("0字")
   await expect(page.getByRole("button", { name: "做同款", exact: true })).toHaveCount(0)
-  await page.getByRole("button", { name: "收起操作条" }).click()
+  await expect(page.getByRole("group", { name: "回放操作" })).toHaveText("停止回放")
   await page.getByRole("button", { name: "文件", exact: true }).click()
   await page.clock.fastForward(57000)
-  await page.getByRole("button", { name: "展开操作条" }).click()
   await expect(page.getByRole("button", { name: "文件", exact: true })).toHaveAttribute("data-selected", "")
   await expect(page.getByRole("button", { name: "停止回放", exact: true })).toBeVisible()
   await page.getByRole("button", { name: "分析团队", exact: true }).click()
   await expect(page.getByText("报告篇幅", { exact: true }).locator("..").locator("strong")).toHaveText("17字")
   await page.clock.fastForward(4000)
   await expect(page.getByRole("button", { name: "看回放", exact: true })).toBeVisible()
-  await expect(page.getByRole("button", { name: "做同款", exact: true })).toBeVisible()
+  await expect(page.getByRole("group", { name: "回放操作" }).getByRole("button")).toHaveCount(1)
   await page.getByRole("button", { name: "文字报告", exact: true }).click()
   await expect(page.getByText("只读快照报告正文。", { exact: true })).toBeVisible()
   await page.getByRole("button", { name: "看回放", exact: true }).click()
@@ -826,17 +819,13 @@ test("replay catches up, respects manual tabs and restores the completed snapsho
   expect(state.errors).toEqual([])
 })
 
-test("science alias creates a draft with the case's original agent and query", async ({ page }) => {
+test("science alias opens its case with replay only", async ({ page }) => {
   const input = { ...cases[3], type: "ai-scientist" }
   const state = await prepare(page, input)
-  await page.getByRole("button", { name: "做同款", exact: true }).click()
-  await expect(page).toHaveURL(/\/new-session\?/)
-  await expect(page.locator('[contenteditable="true"]')).toContainText("案例原始查询")
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem("opencode.global.dat:tabs")))
-    .toContain(`"agent":"${input.lead}"`)
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem("opencode.global.dat:tabs")))
-    .toContain('"expertID":"ai-scientist"')
+  const toolbar = page.getByRole("group", { name: "回放操作" })
+  await expect(toolbar.getByRole("button")).toHaveCount(1)
+  await toolbar.getByRole("button", { name: "看回放", exact: true }).click()
+  await toolbar.getByRole("button", { name: "停止回放", exact: true }).click()
+  await expect(toolbar.getByRole("button", { name: "看回放", exact: true })).toBeVisible()
   expect(state.apiRequests.filter((value) => value.startsWith("POST /session"))).toEqual([])
 })

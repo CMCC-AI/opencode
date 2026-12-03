@@ -13,7 +13,7 @@ export default function GovernmentCase(props: DedicatedCaseProps) {
         label="DeepEngage"
         dagRows={ZHENGQI_DAG_LEVELS.length}
         left={<ZhengqiSessionView />}
-        right={<ZhengqiResultsPanel onCreateSame={props.onCreateSame} />}
+        right={<ZhengqiResultsPanel />}
       />
     </ZhengqiSnapshotWorkbenchProvider>
   )

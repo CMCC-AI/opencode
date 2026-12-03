@@ -14,7 +14,7 @@
   padding-top: env(safe-area-inset-top, 0px);
   overflow: clip;
   color: var(--mobile-ink);
-  background: linear-gradient(135deg, #f7f8fb, #fcfcfa 46%, #fafafa 82%);
+  background: var(--cmcc-home-background);
   font-family: var(--font-family-sans, system-ui);
 }
 
@@ -273,15 +273,23 @@
 .di-mobile-turn p { margin: 0; }
 .di-mobile-turn header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 14px; }
 .di-mobile-reply-part + .di-mobile-reply-part { margin-top: 10px; }
-.di-mobile-process { margin-bottom: 10px; padding-bottom: 9px; border-bottom: 1px solid #e6e7ea; color: #636c77; font-size: 14px; }
-.di-mobile-process summary { display: list-item; width: fit-content; cursor: pointer; }
+.di-mobile-process { margin-bottom: 10px; color: #636c77; font-size: 14px; }
+.di-mobile-process summary { display: block; width: fit-content; max-width: 100%; padding-block: 3px; padding-inline-end: 18px; list-style: none; cursor: pointer; }
+.di-mobile-process summary::-webkit-details-marker { display: none; }
+/* Reserve room on the final line so the chevron stays with a wrapped title. */
+.di-mobile-process summary > [data-component="icon"] { margin-inline: 2px -18px; vertical-align: -3px; color: #858b93; }
+:is(.di-mobile-process, .di-mobile-step)[open] > summary > [data-component="icon"] { transform: rotate(90deg); }
+.di-mobile-process-list { display: grid; gap: 6px; margin: 4px 0 6px 5px; padding-left: 12px; border-left: 1px solid #dedfe2; }
+.di-mobile-step { min-width: 0; }
 .di-mobile-process-viewport { margin-top: 6px; }
-.di-mobile-process[data-live] .di-mobile-process-viewport { height: 3lh; overflow: hidden; }
-.di-mobile-process[data-live] summary { cursor: default; }
+.di-mobile-step[data-live] .di-mobile-process-viewport { height: 3lh; overflow: hidden; }
+.di-mobile-step[data-live] > summary { cursor: default; }
 .di-mobile-process p { margin: 0; white-space: pre-wrap; }
 .di-mobile-process p + p { margin-top: 6px; }
 .di-mobile-turn pre, .di-mobile-turn [data-slot="markdown-table-scroll"] { max-width: 100%; overflow: auto; }
 .di-mobile-turn img:not(header img) { max-width: 100%; height: auto; }
+.di-mobile-photo { display: block; width: 160px; max-width: 100%; aspect-ratio: 4 / 3; margin-block: 4px; padding: 0; overflow: hidden; border-radius: 8px; cursor: zoom-in; }
+.di-mobile-turn .di-mobile-photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .di-mobile-attachment, .di-mobile-download {
   display: flex;
   width: fit-content;

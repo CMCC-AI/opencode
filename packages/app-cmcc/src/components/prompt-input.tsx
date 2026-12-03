@@ -103,6 +103,7 @@ import {
   cmccEnsureWorkspace,
 } from "@/utils/cmcc-workspace"
 import { cmccWorkspaceRelativePath } from "@/utils/cmcc-artifact-paths"
+import "./prompt-input/detail-composer.css"
 
 export type PromptInputState = ReturnType<typeof usePrompt>
 
@@ -197,6 +198,7 @@ export interface PromptInputProps {
   }
   hideVariantControl?: boolean
   hideAgentControl?: boolean
+  expandComposerOnFocus?: boolean
   class?: string
   variant?: "dock" | "new-session" | "mobile"
   mobileImages?: boolean
@@ -273,6 +275,59 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
   let slashPopoverRef!: HTMLDivElement
   let cmccPanelRef: HTMLDivElement | undefined
   let restoreEndOnFocus = true
+  let detailForm: HTMLFormElement | undefined
+  let detailAnimations: Animation[] = []
+  const detailComposer = () => props.variant === "dock" && !!props.controls.session.id
+  const [detailExpanded, setDetailExpanded] = createSignal(false)
+  const cancelDetailAnimations = () => {
+    for (const animation of detailAnimations) animation.cancel()
+    detailAnimations = []
+  }
+  onCleanup(cancelDetailAnimations)
+
+  const detailTextOrigin = () => {
+    const rect = editorRef.getBoundingClientRect()
+    const style = getComputedStyle(editorRef)
+    return { x: rect.x + parseFloat(style.paddingLeft), y: rect.y + parseFloat(style.paddingTop) }
+  }
+  const expandDetailComposer = (expanded: boolean) => {
+    if (detailExpanded() === expanded) return
+    const form = detailForm
+    const editor = editorRef.parentElement
+    if (
+      !form?.animate ||
+      !editor ||
+      !matchMedia("(min-width: 768px) and (prefers-reduced-motion: no-preference)").matches
+    ) {
+      cancelDetailAnimations()
+      setDetailExpanded(expanded)
+      return
+    }
+    const height = form.getBoundingClientRect().height
+    const origin = detailTextOrigin()
+    cancelDetailAnimations()
+    setDetailExpanded(expanded)
+    queueMicrotask(() => {
+      if (!form.isConnected || form !== detailForm || detailExpanded() !== expanded) return
+      const nextHeight = form.getBoundingClientRect().height
+      const nextOrigin = detailTextOrigin()
+      const timing = { duration: 220, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }
+      detailAnimations = [
+        form.animate({ height: [`${height}px`, `${nextHeight}px`] }, timing),
+        editor.animate({ translate: [`${origin.x - nextOrigin.x}px ${origin.y - nextOrigin.y}px`, "0px 0px"] }, timing),
+      ]
+    })
+  }
+  const openDetailComposerOnEdit = () => {
+    if (detailComposer() && props.expandComposerOnFocus === false) expandDetailComposer(true)
+  }
+  createEffect(
+    on([() => props.controls.session.id, () => props.expandComposerOnFocus], ([, expandOnFocus]) => {
+      if (expandOnFocus !== false) return
+      cancelDetailAnimations()
+      setDetailExpanded(false)
+    }, { defer: true }),
+  )
 
   const mirror = { input: false }
   const inset = 56
@@ -411,13 +466,14 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
     Math.floor(Math.random() * EXAMPLES.length),
   )
   const [actions, setActions] = createStore({
-    panel: null as "menu" | "database" | "knowledge" | "skills" | null,
+    panel: null as "menu" | "knowledge" | "skills" | null,
+    databaseOpen: false,
     selected: undefined as KnowledgeReference | undefined,
   })
   createEffect(
     on(
       () => prompt.capture(),
-      () => setActions({ panel: null, selected: undefined }),
+      () => setActions({ panel: null, databaseOpen: false, selected: undefined }),
       { defer: true },
     ),
   )
@@ -807,6 +863,7 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
   }
 
   const handleFocus = () => {
+    if (detailComposer() && props.expandComposerOnFocus !== false) expandDetailComposer(true)
     if (!restoreEndOnFocus) return
     restoreEndOnFocus = false
     requestAnimationFrame(() => {
@@ -1025,7 +1082,7 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
 
   const openProfessionalDatabases = () => {
     closePopover()
-    setActions("panel", "database")
+    setActions({ panel: null, databaseOpen: true })
   }
 
   const openKnowledge = () => {
@@ -1051,7 +1108,7 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
   }
 
   const tryProfessionalDatabase = (database: CmccProfessionalDatabase) => {
-    setActions("panel", null)
+    setActions("databaseOpen", false)
     setPlainPrompt(database.prompt)
   }
 
@@ -1280,6 +1337,7 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
   }
 
   const handleInput = () => {
+    openDetailComposerOnEdit()
     const rawParts = parseFromDOM()
     const images = imageAttachments()
     const cursorPosition = getCursorPosition(editorRef)
@@ -1566,6 +1624,7 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
       prompt,
       info,
       imageAttachments,
+      get inlineImages() { return props.variant === "mobile" },
       commentCount,
       autoAccept: () => accepting(),
       mode: () => store.mode,
@@ -1586,7 +1645,7 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
       onAbort: props.onAbort,
       onSubmit: props.onSubmit,
       selectedAgent: () => props.selectedExpertAgent,
-      imageOnlyPrompt: () => props.mobileImages ? "请解读上传的图片" : undefined,
+      imageOnlyPrompt: () => props.variant === "mobile" ? "请解读上传的图片" : undefined,
       artifactSkill: () => props.artifactSkill,
       get literal() { return !!props.research?.mode || props.variant === "mobile" },
       knowledge: selectedKnowledge,
@@ -1596,9 +1655,13 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
   const initializing = () => props.research?.mode !== "quick" && !props.controls.session.id && props.controls.model.loading
   const mobileBlock = () => {
     if (props.mobileUnavailable) return "当前助手暂不可用"
-    if (!props.mobileImages) return
-    if (imageAttachments().some((file) => !ACCEPTED_IMAGE_TYPES.includes(file.mime))) return "请移除非图片附件"
-    if (!props.controls.session.id && !imageAttachments().length) return "请先添加图片"
+    if (props.mobileImages && imageAttachments().some((file) => !ACCEPTED_IMAGE_TYPES.includes(file.mime))) return "请移除非图片附件"
+    if (imageAttachments().some((file) => {
+      if (!file.mime.startsWith("image/")) return false
+      const prefix = `data:${file.mime};base64,`
+      return !file.dataUrl.startsWith(prefix) || file.dataUrl.length === prefix.length
+    })) return "图片读取失败，请移除后重新添加"
+    if (props.mobileImages && !props.controls.session.id && !imageAttachments().length) return "请先添加图片"
   }
   const handleSubmit = (event: Event) => {
     if (props.variant === "mobile" && (working() || mobileBlock())) {
@@ -1916,9 +1979,6 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
           onProfessionalDatabases={openProfessionalDatabases}
         />
       </Match>
-      <Match when={actions.panel === "database"}>
-        <CmccProfessionalDatabasesDialog onClose={closeCmccPanel} onTry={tryProfessionalDatabase} />
-      </Match>
       <Match when={actions.panel === "knowledge"}>
         <CmccKnowledgePicker
           notebooks={cmccKnowledgeNotebooks()}
@@ -1942,6 +2002,9 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
   return (
     <div ref={attachmentDropRef} data-component="prompt-attachment-drop" class="relative size-full flex flex-col gap-0">
       {(promptReady(), null)}
+      <Show when={actions.databaseOpen}>
+        <CmccProfessionalDatabasesDialog onClose={() => { setActions("databaseOpen", false); restoreFocus() }} onTry={tryProfessionalDatabase} />
+      </Show>
       <Show when={selectedKnowledge()}>
         {(notebook) => (
           <div
@@ -1996,6 +2059,14 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
             </Show>
             <DockShellForm
               data-component={newSession() ? "session-new-composer" : "session-composer"}
+              data-detail-composer={detailComposer() ? "" : undefined}
+              data-expanded={detailComposer() && detailExpanded() ? "" : undefined}
+              ref={(form) => (detailForm = form)}
+              onFocusOut={(event) => {
+                if (!detailExpanded()) return
+                if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
+                expandDetailComposer(false)
+              }}
               onSubmit={handleSubmit}
               classList={{
                 "group/prompt-input w-full bg-v2-background-bg-base": true,
@@ -2035,7 +2106,9 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
                 removeLabel={language.t("prompt.attachment.remove")}
               />
               <div
+                data-slot="composer-editor"
                 classList={{ "relative min-h-[52px]": true, "min-h-[96px]": newSession() }}
+                onClick={openDetailComposerOnEdit}
                 onMouseDown={(e) => {
                   const target = e.target
                   if (!(target instanceof HTMLElement)) return
@@ -2043,7 +2116,11 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
                   editorRef?.focus()
                 }}
               >
-                <div class="relative max-h-[180px] overflow-y-auto no-scrollbar" ref={(el) => (scrollRef = el)}>
+                <div
+                  data-slot="composer-editor-scroll"
+                  class="relative max-h-[180px] overflow-y-auto no-scrollbar"
+                  ref={(el) => (scrollRef = el)}
+                >
                   <div
                     data-component="prompt-input"
                     ref={bindEditorRef}
@@ -2081,20 +2158,26 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
                   </div>
                 </div>
               </div>
-              <div class="flex h-11 items-center px-2" classList={{ "home-composer-toolbar": newSession(), "cmcc-mobile-input-tools": mobile() }}>
-                <div class="flex min-w-0 flex-1 items-center gap-1">
+              <div
+                data-slot="composer-toolbar"
+                class="flex h-11 items-center px-2"
+                classList={{ "home-composer-toolbar": newSession(), "cmcc-mobile-input-tools": mobile() }}
+              >
+                <div data-slot="composer-controls" class="flex min-w-0 flex-1 items-center gap-1">
                   {fileAttachmentInput()}
                   <Show when={mobile()} fallback={<>
-                  <Show when={floatingCmccActions()} fallback={cmccActionButton()}>
-                    <HomeActionsPopover
-                      open={newSession() ? !!actions.panel : actions.panel === "menu"}
-                      menu={actions.panel === "menu"}
-                      ref={(element) => (cmccPanelRef = element)}
-                      content={cmccPanelContent()}
-                    >
-                      {cmccActionButton()}
-                    </HomeActionsPopover>
-                  </Show>
+                   <div data-slot="composer-more" class="contents">
+                     <Show when={floatingCmccActions()} fallback={cmccActionButton()}>
+                       <HomeActionsPopover
+                         open={newSession() ? !!actions.panel : actions.panel === "menu"}
+                         menu={actions.panel === "menu"}
+                         ref={(element) => (cmccPanelRef = element)}
+                         content={cmccPanelContent()}
+                       >
+                         {cmccActionButton()}
+                       </HomeActionsPopover>
+                     </Show>
+                   </div>
                   <Show when={props.research?.mode !== "quick" && teamExpertChip()}>
                     {(expert) => (
                       <button

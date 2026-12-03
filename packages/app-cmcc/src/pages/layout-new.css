@@ -4,12 +4,16 @@
   letter-spacing: 0;
 }
 
+.cmcc-shell [data-component="session-prompt-dock"] {
+  background: var(--cmcc-home-background);
+}
+
 .cmcc-sidebar {
   margin-block: 6px;
   border: 1px solid rgb(100 116 139 / 14%);
   border-left: 0;
   border-radius: 0 20px 20px 0;
-  background: #f8f9fb;
+  background: var(--cmcc-home-background);
   box-shadow: 0 2px 10px -2px rgb(42 58 88 / 3%);
 }
 

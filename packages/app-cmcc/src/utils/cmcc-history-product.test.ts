@@ -8,6 +8,8 @@ describe("CMCC history product labels", () => {
     expect(cmccHistoryProduct("deepinsight", "build", "deepinsight/deepinsight-team-lead")).toBe(
       CMCC_DEEP_RESEARCH_PRODUCT,
     )
+    expect(cmccHistoryProduct("deepinsight", "deepinsight/deepinsight-quick")).toBe(CMCC_DEEP_RESEARCH_PRODUCT)
+    expect(cmccHistoryProduct("deepinsight", "build", "deepinsight/deepinsight-quick")).toBe(CMCC_DEEP_RESEARCH_PRODUCT)
     expect(cmccHistoryProduct("deepinsight", "build", "build")?.label).toBe("通用对话")
   })
 

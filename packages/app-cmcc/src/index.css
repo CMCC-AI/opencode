@@ -4,6 +4,10 @@
 @import "tw-animate-css";
 @import "./components/cmcc-markdown.css";
 
+:root {
+  --cmcc-home-background: #ffffff;
+}
+
 @font-face {
   font-family: "JetBrainsMono Nerd Font Mono";
   src: url("/assets/JetBrainsMonoNerdFontMono-Regular.woff2") format("woff2");

@@ -10,6 +10,7 @@ const quickQA = "deeptrading/deeptrading-lite-quick"
 const research = "deepinsight/deepinsight-team-lead"
 const quickResearch = "deepinsight/deepinsight-quick"
 const lens = "deeplens/deeplens-quick"
+const photoBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
 const deepHistory = [
   ["deeptrading", "deeptrading/deeptrading-team-lead", "财经专家团", "DeepTrading 报告页签"],
   ["shoppers-pro", "shoppers-pro/shoppers-pro-team-lead", "推荐专家团", "推荐报告页签"],
@@ -207,8 +208,8 @@ test("mobile paces live reply bursts including the final batch", async ({ page }
   await page.goto("/mobile")
   await page.getByRole("textbox", { name: "请输入您想知道的内容" }).fill("分批回复")
   await page.getByRole("button", { name: "发送", exact: true }).click()
-  await expect(page.locator(".di-mobile-process summary")).toHaveCount(2)
-  await expect(page.getByText("正在回复…", { exact: true })).toBeVisible()
+  await expect(page.locator(".di-mobile-step")).toHaveCount(2)
+  await expect(page.getByText("正在思考…", { exact: true })).toHaveCount(0)
   calls.replySteps.shift()!()
   await checkBurst(page, 448, true)
   calls.replySteps.shift()!()
@@ -223,20 +224,34 @@ test("mobile shows one assistant avatar per question and renders text before the
   await page.goto("/mobile")
   const input = page.getByRole("textbox", { name: "请输入您想知道的内容" })
   const send = page.getByRole("button", { name: "发送", exact: true })
-  const progress = page.locator(".di-mobile-process summary")
+  const progress = page.locator(".di-mobile-step")
   const answer = page.getByText("这是手机端流式回复测试。", { exact: true })
+  const pending = page.getByText("正在思考…", { exact: true })
+  await expect(pending).toHaveCount(0)
   for (const round of [1, 2]) {
+    const gate = Promise.withResolvers<void>()
+    await page.route(/\/session\/[^/]+\/prompt_async(?:\?|$)/, async (route) => {
+      await gate.promise
+      await route.fallback()
+    }, { times: 1 })
     await input.fill(`第 ${round} 问`)
     await send.click()
+    try {
+      await expect(pending).toBeVisible()
+      await expect(pending).toHaveCSS("font-size", "14px")
+      await expect(page.locator('.di-mobile-turn[data-speaker="assistant"] header img')).toHaveCount(round)
+    } finally {
+      gate.resolve()
+    }
     await expect(progress).toHaveCount(round * 2)
-    await expect(page.getByText("正在回复…", { exact: true })).toBeVisible()
+    await expect(pending).toHaveCount(0)
     calls.replySteps.shift()!()
     await expect(page.getByText("这是手机端", { exact: true })).toBeVisible()
     await expect(answer).toHaveCount(round - 1)
     calls.replySteps.shift()!()
     await expect(answer).toHaveCount(round)
     calls.replySteps.shift()!()
-    await expect(page.getByText("正在回复…", { exact: true })).toHaveCount(0)
+    await expect(pending).toHaveCount(0)
   }
 
   await expect(page.locator('.di-mobile-turn[data-speaker="user"]')).toHaveCount(2)
@@ -244,7 +259,8 @@ test("mobile shows one assistant avatar per question and renders text before the
   await expect(replies).toHaveCount(2)
   await expect(replies.locator("header img")).toHaveCount(2)
   for (const reply of await replies.all()) {
-    await expect(reply.locator("summary")).toHaveCount(2)
+    await expect(reply.locator(".di-mobile-process > summary")).toHaveText("思考过程")
+    await expect(reply.locator(".di-mobile-step > summary")).toHaveText(["思考", "思考"])
     await expect(reply.getByText("这是手机端流式回复测试。", { exact: true })).toBeVisible()
   }
 })
@@ -263,18 +279,28 @@ test("mobile streams thinking into three lines, folds on real transitions and ke
     { info: assistant, parts: [reason] },
   ])
   await page.goto(`/mobile/history/opencode/${sessionID}`)
-  const sections = page.locator(".di-mobile-process")
+  const outer = page.locator(".di-mobile-process")
+  const toggle = outer.locator(":scope > summary")
+  const chevron = toggle.locator('[data-component="icon"]')
+  const down = "matrix(0, 1, -1, 0, 0, 0)"
+  const steps = outer.locator(".di-mobile-step")
   const footer = page.locator('.di-mobile-turn[data-speaker="assistant"] footer')
-  const first = sections.first()
+  const first = steps.first()
   const viewport = first.locator(".di-mobile-process-viewport")
-  await expect(first.locator("summary")).toHaveText("思考过程")
+  await expect(toggle).toHaveText("思考过程")
+  await expect(toggle).toHaveCSS("list-style-type", "none")
+  await expect(chevron.locator("use")).toHaveAttribute("href", /chevron-right$/)
+  await expect(chevron).toHaveCSS("transform", "none")
+  await expect(first).toBeHidden()
   events.push(status("busy"))
-  await expect(first.locator("summary")).toHaveText("正在思考")
+  await expect(toggle).toHaveText("正在思考")
+  await expect(chevron).toHaveCSS("transform", down)
+  await expect(first.locator("summary")).toHaveText("思考")
   await expect(footer).toHaveCount(0)
   await expect(viewport).toBeVisible()
   const height = await viewport.evaluate((el) => el.getBoundingClientRect().height)
   expect(height).toBeCloseTo(3 * await viewport.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight)), 0)
-  const delta = "\n第二行\n第三行\n第四行\n第五行\n第六行"
+  const delta = "\n## 核对数据\n第三行\n第四行\n第五行\n第六行"
   events.push({ type: "message.part.delta", properties: { sessionID, messageID: assistant.id, partID: reason.id, field: "text", delta } })
   await expect(viewport).toContainText("第六行")
   await expect.poll(() => viewport.evaluate((el) => el.scrollTop > 0 && el.scrollHeight - el.scrollTop - el.clientHeight <= 1)).toBe(true)
@@ -282,7 +308,7 @@ test("mobile streams thinking into three lines, folds on real transitions and ke
 
   const finished = { ...reason, text: reason.text + delta, time: { start: 2, end: 3 } }
   events.push(partEvent(finished))
-  await expect(first.locator("summary")).toHaveText("思考过程")
+  await expect(first.locator("summary")).toHaveText("核对数据")
   await expect(viewport).toBeHidden()
   await first.locator("summary").click()
   expect((await viewport.boundingBox())!.height).toBeGreaterThan(height)
@@ -291,30 +317,110 @@ test("mobile streams thinking into three lines, folds on real transitions and ke
   const next = { ...assistant, id: "msg_3", time: { created: 17_001 } }
   const tool = { id: "prt_2", messageID: next.id, sessionID, type: "tool", tool: "skill", callID: "call_1",
     state: { status: "running", input: {}, time: { start: next.time.created } } }
-  events.push({ type: "message.updated", properties: { info: next } }, partEvent(tool))
-  const second = sections.nth(1)
-  await expect(second.locator("summary")).toHaveText("正在思考")
+  const note = { id: "prt_note", messageID: assistant.id, sessionID, type: "text", text: "我先核对来源。" }
+  events.push(partEvent(note), { type: "message.updated", properties: { info: next } }, partEvent(tool))
+  const second = steps.nth(1)
+  await expect(outer.getByText(note.text)).toBeVisible()
+  await expect(second.locator("summary")).toHaveText("skill")
+  await expect(second.locator("p")).toBeVisible()
   await expect(page.locator(".di-mobile-process[open]")).toHaveCount(1)
   await expect(viewport).toBeHidden()
-  events.push(status("idle"))
-  await expect(second.locator("summary")).toHaveText("思考过程")
+  const done = { ...tool, state: { ...tool.state, status: "completed", title: "查询行情数据：" + "workspace/reports/".repeat(4) + "result.csv", output: "", metadata: {}, time: { start: next.time.created, end: 20_001 } } }
+  events.push(partEvent(done))
+  await expect(second.locator("summary")).toHaveText(done.state.title)
   await expect(second.locator("p")).toBeHidden()
-  await second.locator("summary").click()
-  await expect(second.locator("p")).toHaveText("skill")
-
   await expect(footer).toHaveCount(0)
   const final = { ...next, time: { ...next.time, completed: 94_001 }, finish: "stop" }
   const text = { id: "prt_3", sessionID, messageID: next.id, type: "text", text: "正式回答" }
-  events.push({ type: "message.updated", properties: { info: final } }, partEvent(text))
+  events.push({ type: "message.updated", properties: { info: final } }, partEvent(text), status("idle"))
   await expect(footer).toHaveText("Build · GLM 测试模型 · 1分 34秒")
-  messages.get(sessionID)![1] = { info: assistant, parts: [finished] }
-  messages.get(sessionID)!.push({ info: final, parts: [tool, text] })
+  await expect(toggle).toHaveText("思考过程")
+  await expect(outer.getByText(note.text)).toBeHidden()
+  await expect(page.getByText("正式回答", { exact: true })).toBeVisible()
+  messages.get(sessionID)![1] = { info: assistant, parts: [finished, note] }
+  messages.get(sessionID)!.push({ info: final, parts: [done, text] })
   await page.reload()
   await expect(page.getByText("正式回答", { exact: true })).toBeVisible()
   await expect(footer).toBeVisible()
   await expect(footer).toHaveText("Build · GLM 测试模型 · 1分 34秒")
-  await expect(sections.locator("summary")).toHaveText(["思考过程", "思考过程"])
+  await expect(toggle).toHaveText("思考过程")
   await expect(page.locator(".di-mobile-process[open]")).toHaveCount(0)
+  await page.setViewportSize({ width: 320, height: 812 })
+  await toggle.click()
+  await expect(steps.locator("summary")).toHaveText(["核对数据", done.state.title])
+  const stepArrow = second.locator('summary > [data-component="icon"]')
+  await expect(stepArrow.locator("use")).toHaveAttribute("href", /chevron-right$/)
+  await expect(stepArrow).toHaveCSS("transform", "none")
+  expect(await stepArrow.evaluate((icon) => {
+    const title = document.createRange()
+    title.selectNodeContents(icon.parentElement!)
+    title.setEndBefore(icon)
+    const lines = [...title.getClientRects()]
+    const end = lines.at(-1)!
+    const arrow = icon.getBoundingClientRect()
+    return lines.length > 1 && arrow.left >= end.right - 1 && arrow.top < end.bottom && arrow.right <= window.innerWidth
+  })).toBe(true)
+  await expect(outer.getByText(note.text)).toBeVisible()
+  await second.locator("summary").click()
+  await expect(stepArrow).toHaveCSS("transform", down)
+  await expect(second.locator("p")).toHaveText("工具：skill")
+})
+
+test("mobile history opens the latest whole turn, then prepends one turn per click or pull", async ({ page }) => {
+  await setup(page)
+  const sessionID = "ses_mobile_chat"
+  const model = { providerID: "alibaba-cn", modelID: "glm-5.2" }
+  const messages = [0, 18, 21].flatMap((steps, i) => {
+    const user = { id: `msg_${i}_00`, sessionID, agent: "build", role: "user", time: { created: i * 100_000 }, model }
+    return Array.from({ length: steps + 2 }, (_, n) => {
+      const last = n === steps + 1
+      const info = n ? {
+        id: `msg_${i}_${String(n).padStart(2, "0")}`, sessionID, agent: "build", role: "assistant", parentID: user.id, ...model,
+        time: { created: user.time.created + n, completed: user.time.created + (last ? 94_000 : n + 1) },
+        finish: last ? "stop" : "tool-calls",
+      } : user
+      return { info, parts: [{ sessionID, id: `prt_${info.id}`, messageID: info.id,
+        type: last || !n ? "text" : "reasoning", text: last ? `答${i}` : !n ? `问${i}` : `步骤${n}` }] }
+    })
+  })
+  const pages: number[] = []
+  await page.route(`**/session/${sessionID}/message?*`, (route) => {
+    const query = new URL(route.request().url()).searchParams
+    const end = Number(query.get("before") ?? messages.length)
+    const start = Math.max(0, end - Number(query.get("limit")))
+    pages.push(end)
+    return route.fulfill({ json: messages.slice(start, end), headers: start ? { "x-next-cursor": String(start) } : {} })
+  })
+  await page.goto(`/mobile/history/opencode/${sessionID}`)
+  const questions = page.locator('.di-mobile-turn[data-speaker="user"]')
+  const replies = page.locator('.di-mobile-turn[data-speaker="assistant"]')
+  const earlier = page.getByRole("button", { name: "加载更早消息" })
+  await expect(questions).toHaveText(["问2"])
+  await expect(replies.locator(".di-mobile-step")).toHaveCount(21)
+  await expect(replies.locator("footer")).toHaveText("Build · GLM 测试模型 · 1分 34秒")
+  await expect(replies.getByText("答2", { exact: true })).toBeVisible()
+  await replies.locator(".di-mobile-process > summary").click()
+
+  const scroll = page.locator(".di-mobile-scroll")
+  await scroll.evaluate((el) => { el.scrollTop = 0 })
+  const anchor = page.getByText("问2", { exact: true })
+  const top = (await anchor.boundingBox())!.y
+  await earlier.click()
+  await expect(questions).toHaveText(["问1", "问2"])
+  await expect(replies.first().locator(".di-mobile-step")).toHaveCount(18)
+  await expect.poll(async () => Math.abs((await anchor.boundingBox())!.y - top)).toBeLessThan(3)
+  const fetched = pages.length
+  await scroll.evaluate((el) => {
+    el.scrollTop = 0
+    for (const [type, y] of [["touchstart", 40], ["touchend", 130]] as const) {
+      const touch = new Touch({ identifier: 1, target: el, clientX: 25, clientY: y })
+      el.dispatchEvent(new TouchEvent(type, { bubbles: true, touches: type === "touchstart" ? [touch] : [], changedTouches: [touch] }))
+    }
+  })
+  await expect(questions).toHaveText(["问0", "问1", "问2"])
+  await expect(replies.locator("footer")).toHaveCount(3)
+  await expect(earlier).toHaveCount(0)
+  expect(pages.length).toBe(fetched)
 })
 
 test("mobile conversation keeps readable text and message gutters on narrow screens", async ({ page }, info) => {
@@ -325,8 +431,7 @@ test("mobile conversation keeps readable text and message gutters on narrow scre
   await page.getByRole("textbox", { name: "请输入您想知道的内容" }).fill(question)
   await page.getByRole("button", { name: "发送", exact: true }).click()
   const messages = page.locator(".di-mobile-messages")
-  await expect(messages.getByRole("status")).toHaveCSS("font-size", "14px")
-  const process = messages.locator("details").first()
+  const process = messages.locator(".di-mobile-step").first()
   await process.locator("summary").click()
   await expect(process.locator("p")).toHaveCSS("font-size", "14px")
   await expect(messages.locator("header")).toHaveCSS("font-size", "14px")
@@ -405,12 +510,18 @@ test("mobile design, supported assistants and mutually exclusive finance selecti
   await category.selectOption("industry")
   await page.setViewportSize({ width: 375, height: 812 })
   await input.fill("分析一次")
-  await page.locator('input[type="file"][accept]').setInputFiles({
-    name: "测试材料.txt", mimeType: "text/plain", buffer: Buffer.from("手机端附件"),
-  })
-  await expect.poll(() => calls.uploads.length).toBe(1)
+  await page.locator('input[type="file"][accept]').setInputFiles([
+    { name: "测试材料.txt", mimeType: "text/plain", buffer: Buffer.from("手机端附件") },
+    { name: "chart.png", mimeType: "image/png", buffer: Buffer.from(photoBase64, "base64") },
+  ])
+  await expect.poll(() => calls.uploads.length).toBe(2)
   await page.getByRole("button", { name: "发送", exact: true }).click()
   await expect.poll(() => calls.agents).toEqual([finance])
+  expect(calls.promptRequests[0].parts).toEqual(expect.arrayContaining([
+    expect.objectContaining({ type: "text", text: "分析一次" }),
+    expect.objectContaining({ type: "file", mime: "text/plain", url: expect.stringMatching(/^file:.*opencode-attachment=reference/) }),
+    expect.objectContaining({ type: "file", mime: "image/png", url: "data:image/png;base64," + photoBase64 }),
+  ]))
   await expect(page).toHaveURL(/\/mobile\/history\/opencode\/ses_mobile_created$/)
   await expect(page.getByRole("button", { name: "选择助手" })).toHaveCount(0)
   await expect(page.getByText("这是手机端流式回复测试。")).toBeVisible()
@@ -518,6 +629,75 @@ for (const [name, agent] of [["灵犀", "build"], ["AI+推荐", "shoppers-pro/sh
     await expect.poll(() => calls.agents).toEqual([agent])
   })
 }
+
+test("DeepLens blocks an empty inline image before creating a session", async ({ page }) => {
+  const calls = await setup(page, { skills: true })
+  await page.goto("/mobile")
+  await page.getByRole("button", { name: "选择助手" }).click()
+  await page.getByRole("menuitem", { name: "拍照即懂", exact: true }).click()
+  await page.locator('input[type="file"][accept]').setInputFiles({
+    name: "empty.png", mimeType: "image/png", buffer: Buffer.alloc(0),
+  })
+  await expect(page.getByText("图片读取失败，请移除后重新添加", { exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: "发送", exact: true })).toBeDisabled()
+  expect(calls.queries).toHaveLength(0)
+  expect(calls.promptRequests).toHaveLength(0)
+})
+
+for (const [name, agent] of [
+  ["灵犀", "build"], ["深度洞察", quickResearch], ["财经专家", quickQA], ["AI+推荐", "shoppers-pro/shoppers-pro-quick"], ["拍照即懂", lens],
+]) {
+  test(`mobile sends inline images without text on the first turn and follow-ups: ${name}`, async ({ page }) => {
+    const calls = await setup(page, { skills: true, vision: true })
+    await page.goto("/mobile")
+    if (name !== "灵犀") {
+      await page.getByRole("button", { name: "选择助手" }).click()
+      await page.getByRole("menuitem", { name, exact: true }).click()
+    }
+    for (const filename of ["first.png", "next.png"]) {
+      await page.locator('input[type="file"][accept]').setInputFiles({
+        name: filename, mimeType: "image/png", buffer: Buffer.from(photoBase64, "base64"),
+      })
+      await expect.poll(() => calls.uploads.some((path) => path.endsWith("/" + filename))).toBe(true)
+      await page.getByRole("button", { name: "发送", exact: true }).click()
+      await expect.poll(() => calls.promptRequests.at(-1)?.parts).toEqual(expect.arrayContaining([
+        expect.objectContaining({ type: "text", text: "请解读上传的图片" }),
+        expect.objectContaining({ type: "file", filename, mime: "image/png", url: "data:image/png;base64," + photoBase64 }),
+      ]))
+      await expect(page.getByText("这是手机端流式回复测试。", { exact: true }).last()).toBeVisible()
+      const photo = page.getByRole("button", { name: `查看大图：${filename}`, exact: true })
+      await expect.poll(() => photo.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+    }
+    expect(calls.agents).toEqual([agent, agent])
+    expect(calls.queries.map((row) => row.query)).toEqual(["请解读上传的图片"])
+    await page.reload()
+    await page.getByRole("button", { name: "查看大图：next.png" }).click()
+    const preview = page.getByRole("dialog")
+    await expect(preview.getByRole("img", { name: "next.png" })).toHaveAttribute("src", "data:image/png;base64," + photoBase64)
+    await preview.locator('[data-slot="image-preview-close"]').click()
+    await expect(preview).toHaveCount(0)
+    await expect(page.getByText("正在思考…", { exact: true })).toHaveCount(0)
+  })
+}
+
+test("mobile history keeps filenames for missing or invalid image data and documents", async ({ page }) => {
+  const { messages } = await setup(page)
+  const sessionID = "ses_mobile_chat"
+  const messageID = "msg_files"
+  const files = [
+    { filename: "old.jpg", mime: "image/jpeg", url: "file:///workspace/attachments/old.jpg" },
+    { filename: "bad.png", mime: "image/png", url: "data:image/png;base64,AAAA" },
+    { filename: "notes.pdf", mime: "application/pdf", url: "data:application/pdf;base64,AAAA" },
+  ]
+  messages.set(sessionID, [{
+    info: { id: messageID, role: "user", sessionID, agent: "build", time: { created: 1 }, model: { providerID: "alibaba-cn", modelID: "glm-5.2" } },
+    parts: files.map((file, i) => ({ ...file, id: `prt_${i}`, type: "file", sessionID, messageID })),
+  }])
+  await page.goto(`/mobile/history/opencode/${sessionID}`)
+  await expect(page.locator(".di-mobile-attachment")).toHaveText(files.map((file) => file.filename))
+  await expect(page.getByRole("button", { name: /查看大图/ })).toHaveCount(0)
+  await expect(page.getByText("正在思考…", { exact: true })).toHaveCount(0)
+})
 
 test("DeepLens shares the mobile model picker, accepts an image-only first message and keeps its agent for follow-ups", async ({ page }) => {
   const calls = await setup(page, { skills: true, vision: true })

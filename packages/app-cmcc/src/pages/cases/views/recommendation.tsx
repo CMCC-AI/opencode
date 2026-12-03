@@ -13,7 +13,7 @@ export default function RecommendationCase(props: DedicatedCaseProps) {
         label="好买手"
         dagRows={SHOPPERS_DAG_LEVELS.length}
         left={<ShoppersSessionView />}
-        right={<ShoppersResultsPanel onCreateSame={props.onCreateSame} />}
+        right={<ShoppersResultsPanel />}
       />
     </ShoppersSnapshotWorkbenchProvider>
   )

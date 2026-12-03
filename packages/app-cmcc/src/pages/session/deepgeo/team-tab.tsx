@@ -50,6 +50,7 @@ export function DeepGeoTeamTab() {
       </section>
 
       <WorkbenchTeamPanel
+        replaying={context.replay.isReplaying()}
         dag={
           <SerialAgentDag
             label="位置分析 DAG"

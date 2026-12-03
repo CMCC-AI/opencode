@@ -38,7 +38,6 @@ export function ResearchResultView(props: {
   interrupt?: JSX.Element
   onNew: () => void
   onBack?: () => void
-  onSame: () => void
   onStop: () => void
   onStart: () => void
   onEdit: () => void
@@ -184,7 +183,7 @@ export function ResearchResultView(props: {
   }
   const count = () => (view.replaying ? researchUsage(data()) : visible().session)
   const stats = () => [
-    { icon: researchAssets.time, label: "思考时间", value: view.replaying ? "回放中" : referenceTime(props.elapsed) },
+    { icon: researchAssets.time, label: "思考时间", value: view.replaying ? "--" : referenceTime(props.elapsed) },
     { icon: researchAssets.token, label: "消耗token", value: reportNumber(count().tokenCount) },
     {
       icon: researchAssets.analysis,
@@ -926,15 +925,8 @@ export function ResearchResultView(props: {
       </Show>
       <Show when={!props.editing && (view.mode === "report" || view.replaying) && canReplay()}>
         <WorkbenchReplayToolbar
-          badge="深"
-          name="深度洞察"
-          preparing={false}
           playing={view.replaying}
-          allowSameDuringReplay
-          stage={labels[activeNode()!] ?? "正在回放"}
-          progress={view.progress}
           onReplay={replay}
-          onCreateSame={props.historyView ? undefined : props.onSame}
         />
       </Show>
     </div>

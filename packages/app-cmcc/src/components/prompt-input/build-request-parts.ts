@@ -23,6 +23,7 @@ type BuildRequestPartsInput = {
   prompt: Prompt
   context: ContextFile[]
   images: ImageAttachmentPart[]
+  inlineImages?: boolean
   text: string
   messageID: string
   sessionID: string
@@ -51,6 +52,9 @@ const parseCommentMentions = (comment: string) => {
 
 const isFileAttachment = (part: Prompt[number]): part is FileAttachmentPart => part.type === "file"
 const isAgentAttachment = (part: Prompt[number]): part is AgentPart => part.type === "agent"
+
+export const attachmentUrl = (attachment: ImageAttachmentPart, inlineImages?: boolean) =>
+  inlineImages && attachment.mime.startsWith("image/") ? attachment.dataUrl : (attachment.referenceUrl ?? attachment.dataUrl)
 
 const toOptimisticPart = (part: PromptRequestPart, sessionID: string, messageID: string): Part => {
   if (part.type === "text") {
@@ -197,7 +201,7 @@ export function buildRequestParts(input: BuildRequestPartsInput) {
       id: Identifier.ascending("part"),
       type: "file",
       mime: attachment.mime,
-      url: attachment.referenceUrl ?? attachment.dataUrl,
+      url: attachmentUrl(attachment, input.inlineImages),
       filename: attachment.referenceUrl ? attachment.filename : (attachment.sourcePath ?? attachment.filename),
     } satisfies PromptRequestPart
   })

@@ -11,7 +11,7 @@ export default function MstockCase(props: DedicatedCaseProps) {
         label="多股对比"
         dagRows={3}
         left={<MstockSessionView />}
-        right={<MstockResultsPanel onCreateSame={props.onCreateSame} />}
+        right={<MstockResultsPanel />}
       />
     </MstockSnapshotWorkbenchProvider>
   )
