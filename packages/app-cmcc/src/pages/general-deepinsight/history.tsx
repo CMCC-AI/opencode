@@ -11,15 +11,19 @@ import { cmccHistoryTime } from "@/utils/cmcc-history-time"
 import { showToast } from "@/utils/toast"
 import { langGraphHistory, RESEARCH_API, RESEARCH_UPDATED, type HistoryItem, type LangGraphHistoryItem } from "./model"
 
+const HISTORY_BATCH_SIZE = 64
+
 export function ResearchHistory(props: { sessions: Session[]; renderOpenCode: (session: Session) => JSX.Element }) {
   const dockapi = useDockApi()
   const navigate = useNavigate()
   const location = useLocation()
   const [state, setState] = createStore({
     items: [] as LangGraphHistoryItem[],
+    visibleCount: HISTORY_BATCH_SIZE,
     removal: undefined as LangGraphHistoryItem | undefined,
     deleting: false,
   })
+  let list!: HTMLDivElement
   let generation = 0
   let disposed = false
   let refreshTimer: ReturnType<typeof setTimeout> | undefined
@@ -43,7 +47,9 @@ export function ResearchHistory(props: { sessions: Session[]; renderOpenCode: (s
   createEffect(() => {
     dockapi.user?.id
     dockapi.status
-    setState("items", [])
+    dockapi.workspace?.directoryPath
+    setState({ items: [], visibleCount: HISTORY_BATCH_SIZE })
+    list.scrollTop = 0
     untrack(() => void load())
   })
   const onUpdate = () => void load()
@@ -60,10 +66,16 @@ export function ResearchHistory(props: { sessions: Session[]; renderOpenCode: (s
       ...state.items.map((session) => ({ source: "langgraph" as const, session })),
     ].sort(
       (a, b) =>
-        (b.source === "langgraph" ? Date.parse(b.session.updatedAt) : b.session.time.updated) -
-        (a.source === "langgraph" ? Date.parse(a.session.updatedAt) : a.session.time.updated),
+        (b.source === "langgraph" ? Date.parse(b.session.updatedAt) : b.session.time.updated ?? b.session.time.created) -
+        (a.source === "langgraph" ? Date.parse(a.session.updatedAt) : a.session.time.updated ?? a.session.time.created),
     ),
   )
+  const showMoreOnScroll = () => {
+    if (state.visibleCount >= history().length || list.scrollTop <= 0) return
+    if (list.scrollHeight - list.clientHeight - list.scrollTop <= 96) {
+      setState("visibleCount", (count) => count + HISTORY_BATCH_SIZE)
+    }
+  }
   const mutate = async (item: LangGraphHistoryItem, action: "rename" | "delete") => {
     const title = action === "rename" ? window.prompt("任务名称", item.title) : undefined
     if (action === "rename" && !title?.trim()) return
@@ -93,8 +105,8 @@ export function ResearchHistory(props: { sessions: Session[]; renderOpenCode: (s
     }
   }
   return (
-    <>
-      <For each={history()} fallback={<div class="px-2 py-5 text-center text-[13px] text-[#9294ad]">暂无历史任务</div>}>
+    <div ref={list} onScroll={showMoreOnScroll} class="cmcc-sidebar-history min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+      <For each={history().slice(0, state.visibleCount)} fallback={<div class="px-2 py-5 text-center text-[13px] text-[#9294ad]">暂无历史任务</div>}>
         {(item) =>
           item.source === "opencode" ? (
             props.renderOpenCode(item.session)
@@ -146,6 +158,6 @@ export function ResearchHistory(props: { sessions: Session[]; renderOpenCode: (s
           />
         )}
       </Show>
-    </>
+    </div>
   )
 }

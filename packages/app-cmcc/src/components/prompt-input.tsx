@@ -220,9 +220,6 @@ export interface PromptInputProps {
   onSelectedExpertAgentChange?: (agent: string | undefined) => void
 }
 
-const imageToolModel = (model: ReturnType<PromptInputControls["model"]["selection"]["current"]>) =>
-  model?.capabilities?.input?.image === true && model.capabilities.toolcall === true
-
 const EXAMPLES = [
   "prompt.example.1",
   "prompt.example.2",
@@ -1597,20 +1594,9 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
 
   const abort = submission.abort
   const initializing = () => props.research?.mode !== "quick" && !props.controls.session.id && props.controls.model.loading
-  createEffect(() => {
-    if (!props.mobileImages || props.controls.model.loading) return
-    const selection = props.controls.model.selection
-    if (imageToolModel(selection.current())) return
-    const fallback = selection.list().find((model) =>
-      imageToolModel(model) && selection.visible({ providerID: model.provider.id, modelID: model.id }),
-    )
-    if (fallback) selection.set({ providerID: fallback.provider.id, modelID: fallback.id })
-  })
   const mobileBlock = () => {
     if (props.mobileUnavailable) return "当前助手暂不可用"
     if (!props.mobileImages) return
-    if (!props.controls.model.loading && !imageToolModel(props.controls.model.selection.current()))
-      return "需要支持图片和工具调用的模型"
     if (imageAttachments().some((file) => !ACCEPTED_IMAGE_TYPES.includes(file.mime))) return "请移除非图片附件"
     if (!props.controls.session.id && !imageAttachments().length) return "请先添加图片"
   }
@@ -2002,7 +1988,6 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
                   style={control()}
                   onOpen={cancelFocusRestore}
                   onClose={() => {}}
-                  modelFilter={props.mobileImages ? imageToolModel : undefined}
                 />
               </div>
               <Show when={!blank() || mobileBlock() !== "请先添加图片"}>

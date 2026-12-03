@@ -94,6 +94,17 @@ test("recognizes the configured Qwen, DeepSeek, Kimi and GLM model IDs", () => {
   ).toEqual(["Qwen", "DeepSeek", "Kimi", "GLM"])
 })
 
+test("groups Jiutian separately without moving other CMCC models", () => {
+  const jiutian = { ...model("jiutian-cmcc", "jt236b"), name: "Jiutian-236B" }
+  const cmcc = { ...model("jiutian-cmcc", "cmcc-flash"), name: "CMCC Flash" }
+  expect(modelSelectorCategory(model("jiutian-cmcc", "jt236b")).id).toBe("jiutian")
+  expect(modelSelectorCategory({ ...model("gateway", "deployment-1"), name: "Jiutian-236B" }).id).toBe("jiutian")
+  expect(modelSelectorGroups([cmcc, jiutian])).toEqual([
+    { id: "jiutian", name: "九天", icon: "jiutian", models: [jiutian] },
+    { id: "other", name: "其他", icon: "synthetic", models: [cmcc] },
+  ])
+})
+
 test("uses family metadata first and falls back to names for custom model aliases", () => {
   expect(modelSelectorCategory({ ...model("gateway", "deployment-1"), family: "qwen3", name: "Deployment" }).id).toBe(
     "qwen",

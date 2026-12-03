@@ -16,6 +16,7 @@ const MODEL_CATEGORIES: (ModelCategory & { pattern: RegExp })[] = [
   { id: "deepseek", name: "DeepSeek", icon: "deepseek", pattern: /(?:^|[/:\s])deepseek(?:\d|[-_.\s]|$)/i },
   { id: "kimi", name: "Kimi", icon: "moonshotai", pattern: /(?:^|[/:\s])kimi(?:\d|[-_.\s]|$)/i },
   { id: "glm", name: "GLM", icon: "zhipuai", pattern: /(?:^|[/:\s])glm(?:\d|[-_.\s]|$)/i },
+  { id: "jiutian", name: "九天", icon: "jiutian", pattern: /(?:^|[/:\s])(?:jiutian(?:\d|[-_.\s]|$)|jt236b$)/i },
 ]
 
 export function modelSelectorKey(item: SelectableModel) {

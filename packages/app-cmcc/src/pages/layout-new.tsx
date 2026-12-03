@@ -55,7 +55,7 @@ const SIDEBAR_MAX_WIDTH = 420
 const SIDEBAR_MAIN_MIN_WIDTH = 560
 const SIDEBAR_HIDE_THRESHOLD = 88
 const SIDEBAR_RESTORE_THRESHOLD = 140
-const SIDEBAR_SESSION_LIMIT = 64
+const SIDEBAR_PREFETCH_LIMIT = 64
 const CMCC_SIDEBAR_INITIALIZED_KEY = "opencode.cmcc.sidebar.initialized"
 
 function sessionUpdatedAt(session: Session) {
@@ -172,8 +172,6 @@ function CmccSidebar() {
       .filter((session) => !session.parentID && !session.time.archived)
       .filter((session) => !ids.has(session.id))
     return [...history, ...knowledge]
-      .sort((a, b) => sessionUpdatedAt(b) - sessionUpdatedAt(a))
-      .slice(0, SIDEBAR_SESSION_LIMIT)
   })
 
   createEffect(() => {
@@ -181,7 +179,7 @@ function CmccSidebar() {
     if (!sync().data.ready) return
     if (!current) return
     server.projects.touch(current)
-    void sync().project.loadSessions(current, { limit: SIDEBAR_SESSION_LIMIT })
+    void sync().project.loadSessions(current, { limit: SIDEBAR_PREFETCH_LIMIT })
   })
 
   createEffect(() => {
@@ -189,7 +187,7 @@ function CmccSidebar() {
     knowledgeNotebooks().forEach((notebook) => {
       void serverSDK()
         .client.session.list(
-          { directory: notebook.directory, roots: true, limit: SIDEBAR_SESSION_LIMIT },
+          { directory: notebook.directory, roots: true, limit: SIDEBAR_PREFETCH_LIMIT },
           { throwOnError: true },
         )
         .then((result) => result.data?.forEach((session) => sync().session.remember(session)))
@@ -452,33 +450,31 @@ function CmccSidebar() {
               <span aria-hidden="true" class="text-[14px] font-normal leading-none">+</span>
             </button>
           </div>
-          <div class="cmcc-sidebar-history min-h-0 flex-1 overflow-y-auto px-3 pb-4">
-            <ResearchHistory sessions={conversations()} renderOpenCode={(session) => (
-                <CmccSessionRow
-                  session={session}
-                  active={activeSession(session)}
-                  running={sync().session.data.session_working(session.id)}
-                  product={cmccHistoryProduct(dockapi.sessions.findByOpenCodeId(session.id)?.agentType, mstockMention(sync().session.data.message[session.id] ?? [], sync().session.data.part) ? "mstock/mstock" : session.agent,
-                    sync().session.data.message[session.id]?.filter((message) => message.role === "user")
-                      .sort((left, right) => left.time.created - right.time.created || left.id.localeCompare(right.id))[0]?.agent)}
-                  timeLabel={cmccHistoryTime(sessionUpdatedAt(session))}
-                  knowledgeName={
-                    cmccKnowledgeNotebookForSession(knowledgeNotebooks(), session)?.name ??
-                    cmccKnowledgeSessionReference(session)?.name
-                  }
-                  openSession={openSession}
-                  deleteSession={(session) => setRemoval("session", session)}
-                  publishCase={
-                    cmccCasePublishingAllowed(
-                      dockapi.user?.casePublishAllowed,
-                      dockapi.sessions.findByOpenCodeId(session.id)?.agentType,
-                    )
-                      ? publishCase
-                      : undefined
-                  }
-                />
-              )} />
-          </div>
+          <ResearchHistory sessions={conversations()} renderOpenCode={(session) => (
+            <CmccSessionRow
+              session={session}
+              active={activeSession(session)}
+              running={sync().session.data.session_working(session.id)}
+              product={cmccHistoryProduct(dockapi.sessions.findByOpenCodeId(session.id)?.agentType, mstockMention(sync().session.data.message[session.id] ?? [], sync().session.data.part) ? "mstock/mstock" : session.agent,
+                sync().session.data.message[session.id]?.filter((message) => message.role === "user")
+                  .sort((left, right) => left.time.created - right.time.created || left.id.localeCompare(right.id))[0]?.agent)}
+              timeLabel={cmccHistoryTime(sessionUpdatedAt(session))}
+              knowledgeName={
+                cmccKnowledgeNotebookForSession(knowledgeNotebooks(), session)?.name ??
+                cmccKnowledgeSessionReference(session)?.name
+              }
+              openSession={openSession}
+              deleteSession={(session) => setRemoval("session", session)}
+              publishCase={
+                cmccCasePublishingAllowed(
+                  dockapi.user?.casePublishAllowed,
+                  dockapi.sessions.findByOpenCodeId(session.id)?.agentType,
+                )
+                  ? publishCase
+                  : undefined
+              }
+            />
+          )} />
           <div class="cmcc-sidebar-footer mt-auto shrink-0 border-t px-3 py-2">
             <DropdownMenu gutter={8} placement="top-start">
               <DropdownMenu.Trigger aria-label={dockapi.user?.name || "账号菜单"} title={rail() ? dockapi.user?.name || "账号菜单" : undefined} class="cmcc-account-trigger flex h-9 w-full min-w-0 items-center gap-2 rounded-[8px] px-2 text-14-medium">

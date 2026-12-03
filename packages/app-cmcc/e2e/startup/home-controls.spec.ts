@@ -107,6 +107,30 @@ test("model family menus select models, search, preserve drafts and switch real 
   await expect(page.getByRole("menu", { name: "选择模型", exact: true })).toHaveCount(0)
 })
 
+test("Jiutian models show their own group and logo on the home and conversation selectors", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await setupHomePage(page, { models: true, teams: true, history: true, jiutian: true })
+  await page.goto("/app")
+  await selectHomeTeam(page, "灵犀")
+  const trigger = page.locator(modelTrigger)
+  await trigger.click()
+  const jiutian = page.getByRole("menuitem", { name: "九天", exact: true })
+  const logo = 'img[src$="/product-intro/assets/jiutian-logo.png"]'
+  await expect(jiutian.locator(logo)).toBeVisible()
+  await expect.poll(() => jiutian.locator(logo).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+  await jiutian.hover()
+  await page.getByRole("menuitemradio", { name: "Jiutian-236B", exact: true }).click()
+  await expect(trigger).toContainText("Jiutian-236B")
+  await expect(trigger.locator(logo)).toBeVisible()
+
+  await page.goto(`/server/${base64Encode(baseURL!)}/session/${homeSession.id}`)
+  await expect(page.locator('[data-component="session-composer"]')).toBeVisible()
+  await trigger.click()
+  const dialog = page.getByRole("dialog", { name: "选择模型" })
+  await expect(dialog.getByText("九天", { exact: true }).locator("..").locator(logo)).toBeVisible()
+  await expect(dialog.getByRole("button", { name: "Jiutian-236B", exact: true })).toBeVisible()
+})
+
 test("Free models remain hidden even when they are the only available models", async ({ page }) => {
   await setupHomePage(page, { models: true, free: true })
   await page.goto("/app")

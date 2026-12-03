@@ -2,12 +2,13 @@ import type { AssistantMessage, Message, Part, Session, UserMessage } from "@ope
 import { createEffect, createMemo, createResource, createSignal, For, on, onCleanup, Show } from "solid-js"
 import { DropdownMenu } from "@opencode-ai/ui/dropdown-menu"
 import { Icon } from "@opencode-ai/ui/icon"
+import { useI18n } from "@opencode-ai/ui/context/i18n"
 import { ReplyMarkdown } from "@opencode-ai/session-ui/reply-markdown"
 import lingxi from "@/assets/chat/draft-lingxi.png"
 import deepinsight from "@/assets/chat/team-avatars/deepinsight.png"
 import finance from "@/assets/chat/team-avatars/deeptrading.png"
 import shopping from "@/assets/chat/team-avatars/shoppers-pro.png"
-import sidebarIcons from "@/assets/sidebar/menu-icons.svg?url"
+import deeplens from "@/assets/chat/team-avatars/deeplens.svg"
 import { PromptInput } from "@/components/prompt-input"
 import { useLocal } from "@/context/local"
 import { usePrompt } from "@/context/prompt"
@@ -27,19 +28,13 @@ import { showToast } from "@/utils/toast"
 import type { MobileAssistant } from "./history"
 import { financeAnalysisAgent, mobileAssistants, mobileSkills } from "./assistants"
 
-const avatars: Partial<Record<MobileAssistant, string>> = { lingxi, deepinsight, finance, shopping }
+const avatars: Record<MobileAssistant, string> = { lingxi, deepinsight, finance, shopping, deeplens }
 const assistants = Object.keys(mobileAssistants) as MobileAssistant[]
 const presets = QUICK_PRESETS_BY_TEAM.deeptrading
 const researchReports = new Set(["50-report.md", "65-quick-report.html", "66-quick-report.pdf"])
 
 function AssistantAvatar(props: { assistant: MobileAssistant }) {
-  return <Show when={avatars[props.assistant]} fallback={
-    <span class="di-mobile-lens-avatar" aria-hidden="true">
-      <svg><use href={`${sidebarIcons}#lens`} /></svg>
-    </span>
-  }>
-    {(url) => <img src={url()} alt="" />}
-  </Show>
+  return <img src={avatars[props.assistant]} alt="" />
 }
 
 export function MobileConversation(props: {
@@ -230,7 +225,9 @@ export function MobileConversation(props: {
                     <MobileMessageContent message={message()} />
                   </article>}
                 </Show>
-                <MobileReply messages={turns().get(key)?.replies ?? []} assistant={assistant()} />
+                <MobileReply messages={turns().get(key)?.replies ?? []} assistant={assistant()}
+                  started={turns().get(key)?.user?.time.created}
+                  working={working() && key === timeline.lastUserMessage()?.id} />
               </>}</For>
               <Show when={working()}><p class="di-mobile-status" role="status">正在回复…</p></Show>
               <Show when={!files.error} fallback={<button class="di-mobile-history-status" type="button" onClick={() => void fileActions.refetch()}>报告列表加载失败，重试</button>}>
@@ -256,7 +253,11 @@ export function MobileConversation(props: {
               <span class="di-mobile-finance-divider" aria-hidden="true" />
               <label classList={{ active: !!group() }}>
                 <span aria-hidden="true">{selectedGroup()?.label ?? "行业分析"}</span>
-                <select aria-label="财经分析分类" value={group()} onChange={(e) => setCategory(e.currentTarget.value)}>
+                <select aria-label="财经分析分类" value={group()}
+                  onPointerDown={(e) => e.currentTarget.toggleAttribute("data-pointer-focus", true)}
+                  onKeyDown={(e) => e.currentTarget.removeAttribute("data-pointer-focus")}
+                  onBlur={(e) => e.currentTarget.removeAttribute("data-pointer-focus")}
+                  onChange={(e) => setCategory(e.currentTarget.value)}>
                   <option value="" disabled hidden>行业分析</option>
                   <For each={presets.groups}>{(entry) => <option value={entry.id}>{entry.label}</option>}</For>
                 </select>
@@ -297,35 +298,86 @@ export function MobileConversation(props: {
 const isVisibleText = (part: Part) => part.type === "text" && !part.synthetic && !part.ignored
 const isProcessPart = (part: Part) => part.type === "reasoning" || part.type === "tool"
 
-function MobileReply(props: { messages: AssistantMessage[]; assistant: MobileAssistant }) {
+function MobileReply(props: { messages: AssistantMessage[]; assistant: MobileAssistant; started?: number; working: boolean }) {
   const sync = useSync()
+  const i18n = useI18n()
   const visible = createMemo(() => props.messages.filter((message) =>
     message.error || sync().data.part[message.id]?.some((part) => isVisibleText(part) || isProcessPart(part)),
   ))
+  const meta = createMemo(() => {
+    if (props.working || props.started === undefined) return
+    const last = props.messages.at(-1)
+    const end = last?.time.completed
+    if (!last || end === undefined || end < props.started || (last.finish === "tool-calls" && !last.error)) return
+    const seconds = Math.round((end - props.started) / 1000)
+    const duration = seconds < 60
+      ? i18n.t("ui.message.duration.seconds", { count: seconds })
+      : i18n.t("ui.message.duration.minutesSeconds", { minutes: Math.floor(seconds / 60), seconds: seconds % 60 })
+    const model = sync().data.provider.all.get(last.providerID)?.models[last.modelID]?.name ?? last.modelID
+    const agent = last.agent
+    return [agent && agent[0].toUpperCase() + agent.slice(1), model, duration,
+      last.error?.name === "MessageAbortedError" && i18n.t("ui.message.interrupted")].filter(Boolean).join(" · ")
+  })
   return (
     <Show when={visible().length}>
       <article class="di-mobile-turn" data-speaker="assistant">
         <header><AssistantAvatar assistant={props.assistant} />{mobileAssistants[props.assistant].name}</header>
-        <For each={visible()}>{(message) => <div class="di-mobile-reply-part"><MobileMessageContent message={message} /></div>}</For>
+        <For each={visible()}>{(message) => <div class="di-mobile-reply-part">
+          <MobileMessageContent message={message} current={props.working && props.messages.at(-1)?.id === message.id} />
+        </div>}</For>
+        <Show when={meta()}>{(value) => <footer class="mt-2 text-12-regular text-text-weak">{value()}</footer>}</Show>
       </article>
     </Show>
   )
 }
 
-function MobileMessageContent(props: { message: Message }) {
+function ThinkingSection(props: { parts: Extract<Part, { type: "reasoning" | "tool" }>[]; live: boolean }) {
+  let viewport!: HTMLDivElement
+  let content!: HTMLDivElement
+  createEffect(() => {
+    if (!props.live) return
+    const follow = () => { viewport.scrollTop = viewport.scrollHeight }
+    const observer = new ResizeObserver(follow)
+    observer.observe(content)
+    follow()
+    onCleanup(() => observer.disconnect())
+  })
+  return (
+    <details class="di-mobile-process" open={props.live} data-live={props.live ? "" : undefined}>
+      <summary onClick={(event) => { if (props.live) event.preventDefault() }}>
+        {props.live ? "正在思考" : "思考过程"}
+      </summary>
+      <div class="di-mobile-process-viewport" ref={viewport}>
+        <div ref={content}>
+          <For each={props.parts}>{(part) => <p>{part.type === "tool" ? part.tool : part.text}</p>}</For>
+        </div>
+      </div>
+    </details>
+  )
+}
+
+function MobileMessageContent(props: { message: Message; current?: boolean }) {
   const sync = useSync()
   const user = () => props.message.role === "user"
   const parts = () => sync().data.part[props.message.id] ?? []
   const text = () => parts().filter(isVisibleText)
   const process = () => parts().filter(isProcessPart)
   const error = () => props.message.role === "assistant" ? props.message.error : undefined
+  const live = createMemo(() => {
+    if (!props.current || props.message.role !== "assistant" || props.message.error || props.message.time.completed !== undefined) return false
+    // A visible answer ends the preceding thinking phase; parallel tools may finish out of order.
+    for (let i = parts().length - 1; i >= 0; i--) {
+      const part = parts()[i]
+      if (isVisibleText(part)) break
+      if (part.type === "reasoning" && part.time?.end === undefined) return true
+      if (part.type === "tool" && (part.state.status === "pending" || part.state.status === "running")) return true
+    }
+    return false
+  })
   return (
     <>
       <Show when={process().length}>
-        <details class="di-mobile-process">
-          <summary>过程消息</summary>
-          <For each={process()}>{(part) => <p>{part.type === "tool" ? part.tool : part.text}</p>}</For>
-        </details>
+        <ThinkingSection parts={process()} live={live()} />
       </Show>
       <For each={text()}>{(part) => <Show when={part.type === "text" ? part : undefined}>
         {(value) => user() ? <p>{value().text}</p> : (

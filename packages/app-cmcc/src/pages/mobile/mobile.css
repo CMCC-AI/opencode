@@ -102,18 +102,6 @@
 }
 
 .di-mobile-assistant > img { margin-right: 3px; }
-.di-mobile-lens-avatar {
-  display: inline-grid;
-  width: 32px;
-  height: 32px;
-  flex: none;
-  place-items: center;
-  border-radius: 50%;
-  background: #eaf3ff;
-  color: #216aef;
-}
-.di-mobile-lens-avatar svg { width: 18px; height: 18px; }
-.di-mobile-assistant > .di-mobile-lens-avatar { margin-right: 3px; }
 
 .di-mobile-assistant-trigger {
   display: inline-flex;
@@ -125,8 +113,6 @@
 .di-mobile-assistant-trigger svg { width: 14px; height: 14px; color: #747b83; }
 .di-mobile-assistant-menu [data-slot="dropdown-menu-item"] { display: flex; gap: 8px; }
 .di-mobile-assistant-menu img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
-.di-mobile-assistant-menu .di-mobile-lens-avatar { width: 24px; height: 24px; }
-.di-mobile-assistant-menu .di-mobile-lens-avatar svg { width: 14px; height: 14px; }
 .di-mobile-assistant-menu small { color: #686f79; font-size: 11px; margin-left: auto; }
 
 .di-mobile-greeting h2 {
@@ -251,7 +237,10 @@
   opacity: 0;
   font-size: 16px;
 }
-.di-mobile-finance-modes label:has(select:focus-visible) { outline: 2px solid #344c70; outline-offset: -2px; }
+.di-mobile-finance-modes label:has(select:focus-visible:not([data-pointer-focus])) > span {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .di-mobile-finance-items {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -286,7 +275,11 @@
 .di-mobile-reply-part + .di-mobile-reply-part { margin-top: 10px; }
 .di-mobile-process { margin-bottom: 10px; padding-bottom: 9px; border-bottom: 1px solid #e6e7ea; color: #636c77; font-size: 14px; }
 .di-mobile-process summary { display: list-item; width: fit-content; cursor: pointer; }
-.di-mobile-process p { margin: 6px 0 0; white-space: pre-wrap; }
+.di-mobile-process-viewport { margin-top: 6px; }
+.di-mobile-process[data-live] .di-mobile-process-viewport { height: 3lh; overflow: hidden; }
+.di-mobile-process[data-live] summary { cursor: default; }
+.di-mobile-process p { margin: 0; white-space: pre-wrap; }
+.di-mobile-process p + p { margin-top: 6px; }
 .di-mobile-turn pre, .di-mobile-turn [data-slot="markdown-table-scroll"] { max-width: 100%; overflow: auto; }
 .di-mobile-turn img:not(header img) { max-width: 100%; height: auto; }
 .di-mobile-attachment, .di-mobile-download {

@@ -4,7 +4,7 @@ import { homeDirectory, homeSession, setupHomePage } from "./home-fixture"
 
 test.use({ locale: "zh-CN" })
 
-async function setup(page: Page) {
+async function setup(page: Page, olderPairs = 0) {
   await setupHomePage(page, { models: true })
   const now = Date.now()
   const sessions = [
@@ -30,6 +30,12 @@ async function setup(page: Page) {
     reportLength: null,
     capabilities: { open: true, rename: true, delete: true },
   }))
+  for (let i = 0; i < olderPairs; i++) {
+    const updated = now - (100 + i) * 86_400_000
+    const at = new Date(updated - 60_000).toISOString()
+    sessions.push({ ...homeSession, id: `ses_old_${i}`, title: `旧对话 #${i}`, time: { created: updated, updated } })
+    items.push({ ...items[1]!, id: `quick-old-${i}`, sourceId: `quick-old-${i}`, title: `旧研究 #${i}`, createdAt: at, updatedAt: at })
+  }
   const calls: { method: string; path: string }[] = []
   await page.route("**/api/user/profile", (route) =>
     route.fulfill({
@@ -53,7 +59,7 @@ async function setup(page: Page) {
           query: session.title,
           directoryPath: homeDirectory,
           openCodeSessionId: session.id,
-          openCodeSession: session,
+          openCodeSession: index < 3 ? session : null,
           openCodeStatus: { type: index === 0 ? "busy" : "idle" },
           createdAt: new Date(session.time.created).toISOString(),
           updatedAt: new Date(session.time.updated).toISOString(),
@@ -61,7 +67,10 @@ async function setup(page: Page) {
       },
     }),
   )
-  await page.route(/\/session(\?|$)/, (route) => route.fulfill({ json: sessions }))
+  await page.route(/\/session(\?|$)/, (route) => {
+    const limit = new URL(route.request().url()).searchParams.get("limit")
+    return route.fulfill({ json: sessions.slice(0, limit === null ? sessions.length : Number(limit)) })
+  })
   await page.route("**/session/status*", (route) => route.fulfill({ json: { ses_deep_history: { type: "busy" } } }))
   await page.route(/\/session\/ses_\w+_history(\?|$)/, (route) =>
     route.fulfill({
@@ -101,6 +110,38 @@ const row = (page: Page, title: string) =>
   page.locator('[data-component="cmcc-history-row"]').filter({
     has: page.getByText(title, { exact: true }),
   })
+
+test("PC sidebar appends merged history in batches of 64 without moving the scroll position", async ({ page }) => {
+  const fixture = await setup(page, 70)
+  fixture.complete()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/app")
+  const list = page.locator(".cmcc-sidebar-history")
+  const rows = list.locator('[data-component="cmcc-history-row"]')
+  const older = rows.getByText(/^旧(对话|研究) #/)
+  const expected = Array.from({ length: 70 }, (_, i) => [`旧对话 #${i}`, `旧研究 #${i}`]).flat()
+  await expect(rows).toHaveCount(64)
+  await expect(older).toHaveText(expected.slice(0, 55))
+
+  const requests: string[] = []
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname
+    if (/\/api\/dockapi\/(sessions|history)$|\/session\/[^/]+\/message$/.test(path)) requests.push(path)
+  })
+  for (const count of [128, 149]) {
+    const offset = await list.evaluate((el) => {
+      el.scrollTop = el.scrollHeight - el.clientHeight - 24
+      return el.scrollTop
+    })
+    await expect(rows).toHaveCount(count)
+    expect(await list.evaluate((el) => el.scrollTop)).toBe(offset)
+    await expect(older).toHaveText(expected.slice(0, count - 9))
+  }
+  await list.evaluate((el) => { el.scrollTop = el.scrollHeight })
+  await expect(rows.last()).toContainText("旧研究 #69")
+  await expect(rows).toHaveCount(149)
+  expect(requests).toEqual([])
+})
 
 for (const width of [1440, 390]) {
   test(`research history shares badges, spinners and layout at ${width}`, async ({ page }, info) => {
@@ -194,6 +235,7 @@ for (const width of [1440, 390]) {
       await account.boundingBox(),
     ]
     await page.evaluate(() => document.fonts.ready)
+    await sidebar.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)))
     const before = await controls()
     const offset = await history.evaluate((el) => (el.scrollTop = Math.min(80, el.scrollHeight - el.clientHeight)))
     expect(offset).toBeGreaterThan(0)

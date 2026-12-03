@@ -1,12 +1,12 @@
 import { Popover } from "@kobalte/core/popover"
 import { DropdownMenu } from "@opencode-ai/ui/dropdown-menu"
 import { Icon } from "@opencode-ai/ui/icon"
-import { ProviderIcon } from "@opencode-ai/ui/provider-icon"
 import { Tag } from "@opencode-ai/ui/tag"
 import { For, Show, createMemo, type JSX, type ParentProps } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useLocal } from "@/context/local"
 import { modelSelectorCategory, modelSelectorGroups, modelSelectorItems, modelSelectorKey } from "../model-selector"
+import { ModelSelectorIcon } from "../model-selector-icon"
 import "./home-controls.css"
 
 export function HomeActionsPopover(
@@ -50,17 +50,13 @@ export function HomeModelControl(props: {
   style: JSX.CSSProperties
   onOpen: () => void
   onClose: () => void
-  modelFilter?: (model: ReturnType<ReturnType<typeof useLocal>["model"]["list"]>[number]) => boolean
 }) {
   const [state, setState] = createStore({ open: false, query: "", focusEditor: false })
-  const current = createMemo(() => {
-    const model = props.model.current()
-    return model && (props.modelFilter?.(model) ?? true) ? model : undefined
-  })
+  const current = createMemo(() => props.model.current())
   const groups = createMemo(() =>
     modelSelectorGroups(
       modelSelectorItems({
-        items: props.model.list().filter((model) => props.modelFilter?.(model) ?? true),
+        items: props.model.list(),
         current: current(),
         visible: (item) => props.model.visible(item),
       }).filter((item) =>
@@ -100,7 +96,7 @@ export function HomeModelControl(props: {
         style={props.style}
         title={current()?.name ?? "选择模型"}
       >
-        <ProviderIcon
+        <ModelSelectorIcon
           id={current() ? modelSelectorCategory(current()!).icon : "synthetic"}
           class="size-4 shrink-0"
         />
@@ -140,7 +136,7 @@ export function HomeModelControl(props: {
                       group.models.some((model) => modelSelectorKey(model) === currentKey()) ? "" : undefined
                     }
                   >
-                    <ProviderIcon id={group.icon} class="size-[18px] shrink-0" />
+                    <ModelSelectorIcon id={group.icon} class="size-[18px] shrink-0" />
                     <span class="min-w-0 flex-1 truncate">{group.name}</span>
                     <Icon name="chevron-right" class="size-3.5 shrink-0" />
                   </DropdownMenu.SubTrigger>

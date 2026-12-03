@@ -3,12 +3,12 @@ import { Component, ComponentProps, createMemo, JSX, Show, ValidComponent } from
 import { createStore } from "solid-js/store"
 import { useLocal } from "@/context/local"
 import { useDialog } from "@opencode-ai/ui/context/dialog"
-import { ProviderIcon } from "@opencode-ai/ui/provider-icon"
 import { Tag } from "@opencode-ai/ui/tag"
 import { Dialog } from "@opencode-ai/ui/dialog"
 import { List } from "@opencode-ai/ui/list"
 import { useLanguage } from "@/context/language"
 import { modelSelectorCategory, modelSelectorItems, modelSelectorKey } from "./model-selector"
+import { ModelSelectorIcon } from "./model-selector-icon"
 
 type ModelState = ReturnType<typeof useLocal>["model"]
 
@@ -45,7 +45,7 @@ const ModelList: Component<{
       }
       groupHeader={(group) => (
         <span class="flex items-center gap-2">
-          <ProviderIcon id={modelSelectorCategory(group.items[0]).icon} class="size-4 shrink-0" />
+          <ModelSelectorIcon id={modelSelectorCategory(group.items[0]).icon} class="size-4 shrink-0" />
           {group.category}
         </span>
       )}
