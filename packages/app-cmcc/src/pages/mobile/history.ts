@@ -25,7 +25,8 @@ export function mobileOpenCodeMode(
   if (!agent) return
   const team = teams.find((item) => item.id === type && item.leadAgent === agent)
   if (team && hasWorkbench(team.id)) return { research: team.id }
-  if (type === generalType && (agent === "build" || agent === "plan")) return { assistant: "lingxi", agent: "build" }
+  if ((type === "lingxi" || type === generalType) && (agent === "build" || agent === "plan"))
+    return { assistant: "lingxi", agent: "build" }
   if (type === finance.id && (agent === finance.quick || agent === finance.analysis)) return { assistant: "finance", agent }
   if (type === shopping.id && agent === shopping.quick) return { assistant: "shopping", agent }
   if (type === lens.id && agent === lens.quick) return { assistant: "deeplens", agent }

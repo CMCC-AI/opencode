@@ -120,6 +120,31 @@ test("login home and both sidebar entries open independent blank Deep Research d
   await expect(editor(page)).toHaveText("这个问题只属于当前草稿")
 })
 
+test("a PC Lingxi draft creates a lingxi binding without changing the execution agent", async ({ page }) => {
+  await setup(page)
+  const bindings: string[] = []
+  const agents: string[] = []
+  await page.route("**/api/dockapi/sessions", (route) => {
+    if (route.request().method() !== "POST") return route.fulfill({ json: { code: 200, data: [] } })
+    const { agentType, query } = route.request().postDataJSON()
+    bindings.push(agentType)
+    return route.fulfill({ json: { code: 200, data: {
+      id: "lingxi-task", agentType, title: query, directoryPath: homeDirectory,
+      openCodeSessionId: homeSession.id, openCodeSession: homeSession,
+    } } })
+  })
+  await page.route(`**/session/${homeSession.id}/prompt_async*`, (route) => {
+    agents.push(route.request().postDataJSON().agent)
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto("/app")
+  await selectHomeTeam(page, "灵犀")
+  await editor(page).fill("通用问答")
+  await page.getByRole("button", { name: "发送", exact: true }).click()
+  await expect.poll(() => agents).toEqual(["build"])
+  expect(bindings).toEqual(["lingxi"])
+})
+
 test("switching Quick Research to a different team reconciles files and uses that team's quick lane", async ({ page }) => {
   const data = await setup(page)
   const sent: { agent: string; parts: { type: string; url?: string }[] }[] = []

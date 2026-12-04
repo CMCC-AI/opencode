@@ -57,6 +57,7 @@ export function cmccCaseKey(item: { source?: "opencode" | "langgraph"; caseCode:
 }
 
 const CMCC_CASE_AGENT_TYPE_ALIASES: Record<string, string> = {
+  lingxi: "deepinsight",
   mstock: "deeptrading",
   "ai-for-science-team": "ai-scientist",
   deepcampaign: "deepgeo",

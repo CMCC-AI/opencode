@@ -5,14 +5,14 @@ export type CmccHistoryProduct = Readonly<{
   textColor: string
 }>
 
-const deepResearch = {
+const lingxi = {
   label: "通用对话",
   backgroundColor: "#e8efff",
   borderColor: "#d8e4ff",
   textColor: "#4774e8",
 } as const
 
-export const CMCC_DEEP_RESEARCH_PRODUCT = { ...deepResearch, label: "深度研究" } as const
+export const CMCC_DEEP_RESEARCH_PRODUCT = { ...lingxi, label: "深度研究" } as const
 
 const aiScience = {
   label: "AI+科研",
@@ -23,7 +23,14 @@ const aiScience = {
 
 const products: Record<string, CmccHistoryProduct> = {
   mstock: { label: "多股对比", backgroundColor: "#e4f5ef", borderColor: "#c6e9dd", textColor: "#187a60" },
-  deepinsight: deepResearch,
+  lingxi,
+  deepinsight: CMCC_DEEP_RESEARCH_PRODUCT,
+  deeplens: {
+    label: "拍照即懂",
+    backgroundColor: "#fff4cc",
+    borderColor: "#ebd796",
+    textColor: "#805800",
+  },
   "zhengqi-visit-intel": {
     label: "AI+政企",
     backgroundColor: "#e8f4ff",
@@ -63,6 +70,8 @@ export function cmccHistoryProduct(
   rootAgent?: string,
   initialAgent?: string,
 ): CmccHistoryProduct | undefined {
+  const key = agentType?.trim().toLowerCase()
+  if (key === "deepinsight" || key === "lingxi") return products[key]
   if (rootAgent === "mstock/mstock" || initialAgent === "mstock/mstock") return products.mstock
   if (
     [rootAgent, initialAgent].some(
@@ -70,7 +79,7 @@ export function cmccHistoryProduct(
     )
   )
     return CMCC_DEEP_RESEARCH_PRODUCT
-  const key = agentType?.trim().toLowerCase()
+  if ([rootAgent, initialAgent].includes("deeplens/deeplens-quick")) return products.deeplens
   if (!key) return undefined
   return products[key]
 }

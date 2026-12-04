@@ -7,7 +7,7 @@ import { reasoningHeading } from "./reasoning-heading"
 
 export type SummaryDiff = SnapshotFileDiff & { file: string }
 
-type ProgressRow = { userMessageID: string; section: number; groups: PartGroup[]; stopped: boolean }
+type ProgressRow = { userMessageID: string; section: number; groups: PartGroup[]; stopped: boolean; running: boolean }
 
 export type TimelineRowMap = {
   TurnGap: { userMessageID: string }
@@ -152,7 +152,8 @@ export namespace Timeline {
         : { progress: [], answer: refs }
       const parts = groupParts(answer).map((group) => ({ type: "part" as const, group }))
       if (!progress.length) return parts
-      return [{ type: "progress" as const, section, groups: groupParts(progress), stopped }, ...parts]
+      const running = working && !stopped && refs.at(-1) === progress.at(-1)
+      return [{ type: "progress" as const, section, groups: groupParts(progress), stopped, running }, ...parts]
     }
     const assistantItems =
       interrupted && !compaction
@@ -204,6 +205,7 @@ export namespace Timeline {
           section: item.section,
           groups: item.groups,
           stopped: item.stopped,
+          running: item.running,
         }))
         return
       }

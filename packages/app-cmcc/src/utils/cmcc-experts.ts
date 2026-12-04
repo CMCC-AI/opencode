@@ -264,6 +264,16 @@ export function cmccTeamAvatarUrl(expert: TeamExpert) {
   return expertAvatarUrl(expert.id, "team") ?? expertAvatarUrl(expert.id, expert.leadAgent.split("/")[1] ?? "")
 }
 
+const chatAvatars = import.meta.glob<string>("../assets/chat/team-avatars/*.png", {
+  eager: true,
+  import: "default",
+  query: "?url",
+})
+
+export function cmccTeamChatAvatarUrl(team: TeamExpert) {
+  return chatAvatars[`../assets/chat/team-avatars/${team.id}.png`]
+}
+
 export function cmccExpertChineseName(expert: TeamExpert) {
   const index = expert.name.search(/[\u4e00-\u9fff]/)
   return index === -1 ? expert.name : expert.name.slice(index)

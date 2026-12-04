@@ -3,6 +3,7 @@ import { isGeneralConversation, generalChatReplyStarts, generalChatSpeaker } fro
 
 test("only decorates bound general root conversations", () => {
   for (const agent of ["build", "plan", undefined]) {
+    expect(isGeneralConversation({ session: { agent }, agentType: "lingxi", initialAgent: agent, dedicated: false })).toBe(true)
     expect(
       isGeneralConversation({ session: { agent }, agentType: "deepinsight", initialAgent: agent, dedicated: false }),
     ).toBe(true)

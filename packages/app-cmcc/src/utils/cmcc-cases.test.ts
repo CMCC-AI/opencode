@@ -13,6 +13,7 @@ describe("CMCC case categories", () => {
     expect(cmccCaseCategoryByAgentType("deepgeo")?.label).toBe("AI+位置")
     expect(cmccCaseCategoryByAgentType("deepcampaign")?.label).toBe("AI+位置")
     expect(cmccCaseCategoryByAgentType("deeptrading")?.code).toBe("finance")
+    expect(cmccCaseCategoryByAgentType("lingxi")?.code).toBe("deep-research")
     expect(cmccCaseCategoryByAgentType("ai-for-science-team")?.code).toBe("science")
   })
 

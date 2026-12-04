@@ -1,4 +1,4 @@
-import { createEffect, createMemo, For, onCleanup, Show, untrack, type JSX } from "solid-js"
+import { createEffect, createMemo, For, on, onCleanup, Show, type Accessor, type JSX } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useLocation, useNavigate } from "@solidjs/router"
 import { DropdownMenu } from "@opencode-ai/ui/dropdown-menu"
@@ -13,7 +13,7 @@ import { langGraphHistory, RESEARCH_API, RESEARCH_UPDATED, type HistoryItem, typ
 
 const HISTORY_BATCH_SIZE = 64
 
-export function ResearchHistory(props: { sessions: Session[]; renderOpenCode: (session: Session) => JSX.Element }) {
+export function ResearchHistory(props: { sessions: Session[]; renderOpenCode: (session: Accessor<Session>) => JSX.Element }) {
   const dockapi = useDockApi()
   const navigate = useNavigate()
   const location = useLocation()
@@ -44,14 +44,12 @@ export function ResearchHistory(props: { sessions: Session[]; renderOpenCode: (s
       if (!disposed && own === generation) setState("items", [])
     }
   }
-  createEffect(() => {
-    dockapi.user?.id
-    dockapi.status
-    dockapi.workspace?.directoryPath
+  const scope = createMemo(() => JSON.stringify([dockapi.status, dockapi.user?.id, dockapi.workspace?.directoryPath]))
+  createEffect(on(scope, () => {
     setState({ items: [], visibleCount: HISTORY_BATCH_SIZE })
     list.scrollTop = 0
-    untrack(() => void load())
-  })
+    void load()
+  }))
   const onUpdate = () => void load()
   window.addEventListener(RESEARCH_UPDATED, onUpdate)
   onCleanup(() => {
@@ -70,6 +68,11 @@ export function ResearchHistory(props: { sessions: Session[]; renderOpenCode: (s
         (a.source === "langgraph" ? Date.parse(a.session.updatedAt) : a.session.time.updated ?? a.session.time.created),
     ),
   )
+  // Metadata and polling can replace every row object. Key the DOM by source and ID, not object identity.
+  const byKey = createMemo(() => new Map(history().map((item) => [
+    item.source === "opencode" ? `opencode:${item.session.id}` : `langgraph:${item.session.sourceId}`,
+    item,
+  ] as const)))
   const showMoreOnScroll = () => {
     if (state.visibleCount >= history().length || list.scrollTop <= 0) return
     if (list.scrollHeight - list.clientHeight - list.scrollTop <= 96) {
@@ -106,45 +109,55 @@ export function ResearchHistory(props: { sessions: Session[]; renderOpenCode: (s
   }
   return (
     <div ref={list} onScroll={showMoreOnScroll} class="cmcc-sidebar-history min-h-0 flex-1 overflow-y-auto px-3 pb-4">
-      <For each={history().slice(0, state.visibleCount)} fallback={<div class="px-2 py-5 text-center text-[13px] text-[#9294ad]">暂无历史任务</div>}>
-        {(item) =>
-          item.source === "opencode" ? (
-            props.renderOpenCode(item.session)
-          ) : (
+      <For each={[...byKey().keys()].slice(0, state.visibleCount)} fallback={<div class="px-2 py-5 text-center text-[13px] text-[#9294ad]">暂无历史任务</div>}>
+        {(key) => {
+          const row = () => byKey().get(key)
+          if (key.startsWith("opencode:")) {
+            const session = () => {
+              const item = row()
+              return item?.source === "opencode" ? item.session : undefined
+            }
+            return <Show when={session()}>{props.renderOpenCode}</Show>
+          }
+          const research = () => {
+            const item = row()
+            return item?.source === "langgraph" ? item.session : undefined
+          }
+          return <Show when={research()}>{(session) => (
             <CmccHistoryRow
               source="langgraph"
-              title={item.session.title}
-              active={location.pathname.endsWith(`/session/${item.session.sourceId}`)}
-              running={item.session.status === "running"}
+              title={session().title}
+              active={location.pathname.endsWith(`/session/${session().sourceId}`)}
+              running={session().status === "running"}
               product={CMCC_DEEP_RESEARCH_PRODUCT}
-              timeLabel={cmccHistoryTime(Date.parse(item.session.updatedAt))}
-              disabled={!item.session.capabilities.open}
-              onOpen={() => navigate(`/general-deepinsight/session/${item.session.sourceId}`)}
+              timeLabel={cmccHistoryTime(Date.parse(session().updatedAt))}
+              disabled={!session().capabilities.open}
+              onOpen={() => navigate(`/general-deepinsight/session/${session().sourceId}`)}
               menuLabel="研究任务操作"
               menu={
                 <>
-                  <Show when={dockapi.user?.casePublishAllowed && item.session.status === "completed"}>
+                  <Show when={dockapi.user?.casePublishAllowed && session().status === "completed"}>
                     <DropdownMenu.Item
-                      onSelect={() => navigate(`/general-deepinsight/session/${item.session.sourceId}?publish=1`)}
+                      onSelect={() => navigate(`/general-deepinsight/session/${session().sourceId}?publish=1`)}
                     >
                       <DropdownMenu.ItemLabel>添加至案例库</DropdownMenu.ItemLabel>
                     </DropdownMenu.Item>
                   </Show>
-                  <Show when={item.session.capabilities.rename}>
-                    <DropdownMenu.Item onSelect={() => void mutate(item.session, "rename")}>
+                  <Show when={session().capabilities.rename}>
+                    <DropdownMenu.Item onSelect={() => void mutate(session(), "rename")}>
                       <DropdownMenu.ItemLabel>重命名</DropdownMenu.ItemLabel>
                     </DropdownMenu.Item>
                   </Show>
-                  <Show when={item.session.capabilities.delete}>
-                    <DropdownMenu.Item onSelect={() => setState("removal", item.session)}>
+                  <Show when={session().capabilities.delete}>
+                    <DropdownMenu.Item onSelect={() => setState("removal", session())}>
                       <DropdownMenu.ItemLabel>删除</DropdownMenu.ItemLabel>
                     </DropdownMenu.Item>
                   </Show>
                 </>
               }
             />
-          )
-        }
+          )}</Show>
+        }}
       </For>
       <Show when={state.removal} keyed>
         {(item) => (

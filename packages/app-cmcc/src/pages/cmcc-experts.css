@@ -20,8 +20,8 @@
 }
 
 .cmcc-expert-intro h1 {
-  font-size: calc(24px * var(--expert-overview-scale));
-  line-height: calc(32px * var(--expert-overview-scale));
+  font-size: 44px;
+  line-height: 1.12;
 }
 
 .cmcc-expert-intro p,
@@ -480,6 +480,10 @@ body:has(.cmcc-shell) .cmcc-expert-task-overlay > .cmcc-expert-dialog[data-cmcc-
 }
 
 @media (max-width: 639px) {
+  .cmcc-expert-intro h1 {
+    font-size: 30px;
+  }
+
   .cmcc-expert-dialog-header {
     height: 56px;
     padding-inline: 16px 12px;

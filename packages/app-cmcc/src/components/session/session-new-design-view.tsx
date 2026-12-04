@@ -3,16 +3,10 @@ import { DropdownMenu } from "@opencode-ai/ui/dropdown-menu"
 import { Icon } from "@opencode-ai/ui/icon"
 import lingxiAvatar from "@/assets/chat/draft-lingxi.png"
 import { CmccPageBrandBar } from "@/components/cmcc-page-brand-bar"
-import { CMCC_DEFAULT_RESEARCH_EXPERT, CMCC_TEAM_EXPERTS, type TeamExpert } from "@/utils/cmcc-experts"
+import { CMCC_DEFAULT_RESEARCH_EXPERT, CMCC_TEAM_EXPERTS, cmccTeamChatAvatarUrl, type TeamExpert } from "@/utils/cmcc-experts"
 import "./session-new-design-view.css"
 
 const homeTeamChoices = CMCC_TEAM_EXPERTS.filter((team) => team.id !== "ai-for-science-team")
-
-const teamAvatars = import.meta.glob<string>("../../assets/chat/team-avatars/*.png", {
-  eager: true,
-  import: "default",
-  query: "?url",
-})
 
 export function NewSessionComposerLoading() {
   return (
@@ -36,7 +30,7 @@ export function NewSessionLoading(props: { team?: TeamExpert; teamPicker?: boole
 }
 
 function TeamAvatar(props: { team?: TeamExpert }) {
-  const artwork = () => props.team ? teamAvatars[`../../assets/chat/team-avatars/${props.team.id}.png`] : lingxiAvatar
+  const artwork = () => props.team ? cmccTeamChatAvatarUrl(props.team) : lingxiAvatar
   return (
     <span class="cmcc-home-team-avatar" aria-hidden="true">
       <Show when={artwork()} fallback={<Icon name="mcp" />}>

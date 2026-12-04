@@ -34,7 +34,6 @@ import { useComments } from "@/context/comments"
 import { Button } from "@opencode-ai/ui/button"
 import { DockShellForm, DockTray } from "@opencode-ai/ui/dock-surface"
 import { Icon } from "@opencode-ai/ui/icon"
-import { ProviderIcon } from "@opencode-ai/ui/provider-icon"
 import { Tooltip, TooltipKeybind } from "@opencode-ai/ui/tooltip"
 import { KeybindV2 } from "@opencode-ai/ui/v2/keybind-v2"
 import { TooltipV2 } from "@opencode-ai/ui/v2/tooltip-v2"
@@ -42,6 +41,8 @@ import { IconButton } from "@opencode-ai/ui/icon-button"
 import { Select } from "@opencode-ai/ui/select"
 import { useDialog } from "@opencode-ai/ui/context/dialog"
 import { ModelSelectorPopover } from "@/components/dialog-select-model"
+import { modelSelectorCategory } from "@/components/model-selector"
+import { ModelSelectorIcon } from "@/components/model-selector-icon"
 import { useCommand } from "@/context/command"
 import { Persist, persisted } from "@/utils/persist"
 import { usePermission } from "@/context/permission"
@@ -1880,7 +1881,6 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
     title: language.t("command.model.choose"),
     keybind: command.keybindParts("model.choose"),
     model: props.controls.model.selection,
-    providerID: props.research?.mode === "quick" ? undefined : props.controls.model.selection.current()?.provider?.id,
     modelName: props.research?.mode === "quick" ? "" : props.controls.model.selection.current()?.name ?? language.t("dialog.model.select.title"),
     style: control(),
     onClose: restoreFocus,
@@ -2694,7 +2694,6 @@ type ComposerModelControlState = {
   title: string
   keybind: string[]
   model: ReturnType<typeof useLocal>["model"]
-  providerID?: string
   modelName: string
   style: JSX.CSSProperties | undefined
   onClose: () => void
@@ -2735,6 +2734,11 @@ function ComposerAgentControl(props: { state: ComposerAgentControlState }) {
 }
 
 function ComposerModelControl(props: { state: ComposerModelControlState }) {
+  const modelIcon = () => (
+    <Show when={props.state.model.current()}>
+      {(model) => <ModelSelectorIcon id={modelSelectorCategory(model()).icon} class="size-4 shrink-0" />}
+    </Show>
+  )
   return (
     <Show when={!props.state.loading}>
       <Show
@@ -2760,15 +2764,7 @@ function ComposerModelControl(props: { state: ComposerModelControlState }) {
               style={props.state.style}
               onClick={props.state.onUnpaidClick}
             >
-              <Show when={props.state.providerID}>
-                {(providerID) => (
-                  <ProviderIcon
-                    id={providerID()}
-                    class="size-4 shrink-0 opacity-40 group-hover:opacity-100 transition-opacity duration-150"
-                    style={{ "will-change": "opacity", transform: "translateZ(0)" }}
-                  />
-                )}
-              </Show>
+              {modelIcon()}
               <span class="truncate">{props.state.modelName}</span>
               <span class="-ml-1 shrink-0 flex size-fit">
                 <Icon name="chevron-down" size="small" class="text-v2-icon-icon-muted" />
@@ -2801,15 +2797,7 @@ function ComposerModelControl(props: { state: ComposerModelControlState }) {
             }}
             onClose={props.state.onClose}
           >
-            <Show when={props.state.providerID}>
-              {(providerID) => (
-                <ProviderIcon
-                  id={providerID()}
-                  class="size-4 shrink-0 opacity-40 group-hover:opacity-100 transition-opacity duration-150"
-                  style={{ "will-change": "opacity", transform: "translateZ(0)" }}
-                />
-              )}
-            </Show>
+            {modelIcon()}
             <span class="truncate">{props.state.modelName}</span>
             <span class="-ml-1 shrink-0 flex size-fit">
               <Icon name="chevron-down" size="small" class="text-v2-icon-icon-muted" />

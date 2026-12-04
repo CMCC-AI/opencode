@@ -174,11 +174,25 @@
   outline-offset: 2px;
 }
 
+.cmcc-chat-progress-viewport {
+  margin: 4px 0 8px;
+}
+
+.cmcc-chat-progress-viewport[data-scrollable],
+.cmcc-chat-progress-viewport[data-scrollable] [data-component="markdown"] {
+  line-height: 24px;
+}
+
+.cmcc-chat-progress-viewport[data-scrollable] {
+  max-block-size: 12lh;
+  overflow-y: auto;
+  overflow-anchor: none;
+}
+
 .cmcc-chat-progress-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
-  margin: 4px 0 8px;
   padding-inline-start: 12px;
   border-inline-start: 1px solid var(--cmcc-process-border);
   overflow-wrap: anywhere;
@@ -279,13 +293,6 @@
 .cmcc-general-chat [data-component="session-composer"]:focus-within {
   border-color: #4c85d5;
   box-shadow: 0 0 0 2px rgb(76 133 213 / 10%);
-}
-
-@media (min-width: 768px) {
-  .cmcc-general-chat [data-component="prompt-attachment-drop"]:has([data-detail-composer]) {
-    width: clamp(min(420px, 100%), 84.7%, 100%);
-    margin-inline: auto;
-  }
 }
 
 .cmcc-general-chat [data-component="prompt-input"],

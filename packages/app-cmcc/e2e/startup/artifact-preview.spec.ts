@@ -118,8 +118,6 @@ test("general chat side panel keeps its actions and file preview at narrow width
   )
   await page.goto(data.href(baseURL!))
   const thinking = page.getByRole("button", { name: "已完成思考" })
-  await expect(thinking).toHaveAttribute("aria-expanded", "true")
-  await thinking.click()
   await expect(thinking).toHaveAttribute("aria-expanded", "false")
   await openRight(page)
   const panel = page.locator("#review-panel")
