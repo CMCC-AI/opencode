@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { setupGeneralChat } from "./general-chat.fixture"
+import { homeTeam } from "./home-fixture"
 import { checkBurst, observeReplyPaints, replyBurst } from "./reply-pacing.fixture"
 
 test.use({ locale: "zh-CN" })
@@ -114,7 +115,7 @@ for (const width of [1440, 1024, 390]) {
         offset: frame.x + frame.width / 2 - available.x - available.width / 2,
       }
     })
-    expect(layout.ratio).toBeCloseTo(width === 1440 ? 0.847 : 1, 2)
+    expect(layout.ratio).toBeCloseTo(1, 2)
     expect(layout.offset).toBeCloseTo(0, 0)
     if (width < 768) {
       await page.getByRole("button", { name: "隐藏左栏" }).click()
@@ -315,17 +316,19 @@ for (const reduced of [false, true]) {
 
 test("streaming preserves manual scroll position and the stop button still aborts", async ({ page, baseURL }) => {
   const data = await setupGeneralChat(page, { turns: 3, running: true })
+  const part = data.messages.at(-1)!.parts.find((item) => item.type === "text")!
+  if (!("text" in part) || typeof part.text !== "string") throw new Error("Missing test text")
+  // Parts are ordered by ID: this is the streaming answer after the last tool.
+  part.id = "answer-2-z-final"
   await page.goto(data.href(baseURL!))
   const stop = page.locator('[data-action="prompt-submit"]')
   await expect(stop).toHaveAttribute("data-send-mode", "stop")
   const region = page
     .locator(".scroll-view__viewport")
     .filter({ has: page.locator('[data-timeline-row="AssistantPart"]') })
-  await region.hover()
+  await region.hover({ position: { x: 8, y: 100 } })
   await page.mouse.wheel(0, -5000)
   await expect.poll(() => region.evaluate((el) => el.scrollTop)).toBeLessThan(80)
-  const part = data.messages.at(-1)!.parts.find((item) => item.type === "text")!
-  if (!("text" in part) || typeof part.text !== "string") throw new Error("Missing test text")
   const before = await region.evaluate((el) => el.scrollHeight)
   part.text += "\n\n" + Array(20).fill("这是后续流式追加的内容。\n\n").join("")
   data.events.push({ type: "message.part.updated", properties: { part } })
@@ -391,6 +394,7 @@ test("tool records retain details and the right panel stays usable", async ({ pa
   const data = await setupGeneralChat(page, { turns: 1 })
   await page.goto(data.href(baseURL!))
   const tool = page.locator('[data-timeline-part-id="answer-0-tool"]')
+  await page.getByRole("button", { name: "已完成思考" }).click()
   await tool.scrollIntoViewIfNeeded()
   const trigger = tool.locator('[data-slot="collapsible-trigger"]')
   if (await trigger.getAttribute("aria-expanded") !== "true") await trigger.click()
@@ -467,6 +471,9 @@ test("desktop classic conversations fold the process, not the final answer", asy
   const thinking = page.getByRole("button", { name: "已完成思考" })
   const body = page.locator(".cmcc-chat-progress-body")
   const finalAnswer = page.locator('[data-timeline-part-id="part-05"]')
+  await expect(thinking).toHaveAttribute("aria-expanded", "false")
+  await expect(finalAnswer.getByText("研究结论")).toBeVisible()
+  await thinking.click()
   await expect(thinking).toHaveAttribute("aria-expanded", "true")
   await expect(body.getByText("工作目录已建好，开始核对。")).toBeVisible()
   await expect(body.locator(".tool-collapsible").first()).toHaveCSS("background-color", "rgb(245, 245, 246)")
@@ -481,7 +488,76 @@ test("desktop classic conversations fold the process, not the final answer", asy
   expect(data.errors).toEqual([])
 })
 
+test("live classic progress follows within twelve lines and folds when the answer starts", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const data = await setupGeneralChat(page, { turns: 1, running: true })
+  const reply = data.messages.at(-1)!
+  const [tool, answer] = reply.parts.splice(0)
+  reply.parts.push({ ...answer!, id: "answer-0-before", text: "先核对数据。" }, tool!)
+  Object.assign(reply.info, { finish: undefined, time: { created: 1001 } })
+  await page.goto(data.href(baseURL!))
+  const toggle = page.getByRole("button", { name: "正在思考", exact: true })
+  const viewport = page.locator(".cmcc-chat-progress-viewport")
+  const metrics = () => viewport.evaluate((el) => ({
+    lines: el.clientHeight / parseFloat(getComputedStyle(el).lineHeight),
+    top: el.scrollTop,
+    remaining: el.scrollHeight - el.clientHeight - el.scrollTop,
+    total: el.scrollHeight,
+  }))
+  await expect(toggle).toHaveAttribute("aria-expanded", "true")
+  await expect(viewport.getByText("先核对数据。", { exact: true })).toHaveCSS("line-height", "24px")
+  expect((await metrics()).lines).toBeLessThan(12)
+  const appendTools = (start: number, count: number) => {
+    for (let i = start; i < start + count; i++) {
+      data.events.push({ type: "message.part.updated", properties: {
+        part: { ...tool, id: `part-live-${i}`, callID: `call-live-${i}` },
+      } })
+    }
+  }
+  appendTools(10, 18)
+  await expect.poll(async () => (await metrics()).lines).toBe(12)
+  await expect.poll(async () => (await metrics()).remaining).toBeLessThanOrEqual(2)
+  await viewport.hover()
+  await page.mouse.wheel(0, -200)
+  await expect.poll(async () => (await metrics()).remaining).toBeGreaterThan(100)
+  const before = await metrics()
+  appendTools(28, 2)
+  await expect.poll(async () => (await metrics()).total).toBeGreaterThan(before.total)
+  expect((await metrics()).top).toBeCloseTo(before.top, 0)
+  await page.mouse.wheel(0, 2000)
+  await expect.poll(async () => (await metrics()).remaining).toBeLessThanOrEqual(2)
+  const pinned = await metrics()
+  appendTools(30, 2)
+  await expect.poll(async () => (await metrics()).total).toBeGreaterThan(pinned.total)
+  await expect.poll(async () => (await metrics()).remaining).toBeLessThanOrEqual(2)
+  data.events.push({ type: "message.part.updated", properties: { part: { ...answer, id: "part-result", text: "正式回复" } } })
+  const finished = page.getByRole("button", { name: "已完成思考" })
+  await expect(finished).toHaveAttribute("aria-expanded", "false")
+  await expect(viewport).toHaveCount(0)
+  await expect(page.getByText("正式回复", { exact: true })).toBeVisible()
+  await finished.click()
+  await expect(viewport).toHaveCSS("max-height", "none")
+  expect(data.errors).toEqual([])
+})
+
+test("stopping a live classic turn folds its progress without waiting for an answer", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const data = await setupGeneralChat(page, { turns: 1, running: true })
+  data.messages.at(-1)!.parts.pop()
+  await page.goto(data.href(baseURL!))
+  const live = page.getByRole("button", { name: "正在思考", exact: true })
+  await expect(live).toHaveAttribute("aria-expanded", "true")
+  await live.click()
+  await live.click()
+  await expect(live).toHaveAttribute("aria-expanded", "true")
+  await page.locator('[data-action="prompt-submit"][data-send-mode="stop"]').click()
+  await expect.poll(data.aborts).toBe(1)
+  await expect(page.locator(".cmcc-chat-progress-toggle")).toHaveAttribute("aria-expanded", "false")
+  expect(data.errors).toEqual([])
+})
+
 for (const [agentType, agent, name] of [
+  ["deepinsight", "deepinsight/deepinsight-quick", "深度研究专家团"],
   ["deeptrading", "deeptrading/deeptrading-lite-quick", "DeepTrading 财经分析专家团"],
   ["deeptrading", "deeptrading/deeptrading-quick", "DeepTrading 财经分析专家团"],
   ["shoppers-pro", "shoppers-pro/shoppers-pro-quick", "Shoppers Pro 购买决策专家团"],
@@ -492,6 +568,13 @@ for (const [agentType, agent, name] of [
 ] as const) {
   test(`desktop classic layout keeps ${agent} for follow-up`, async ({ page, baseURL }) => {
     const data = await setupGeneralChat(page, { agentType, agent, turns: 1 })
+    let expectedAvatar: string | RegExp = new RegExp(`/${agentType}(?:-[\\w-]+)?\\.png$`)
+    if (agentType !== "ai-for-science-team") {
+      await page.goto("/app")
+      await homeTeam(page).click()
+      const option = page.getByRole("menu", { name: "切换专家团" }).getByRole("menuitem", { name, exact: true })
+      expectedAvatar = await option.locator("img").evaluate((el) => el.getAttribute("src")!)
+    }
     let submitted: string | undefined
     await page.route(`**/session/${data.session.id}/prompt_async*`, async (route) => {
       submitted = route.request().postDataJSON().agent
@@ -501,7 +584,7 @@ for (const [agentType, agent, name] of [
     await expect(page.locator('[data-cmcc-general-chat="true"]')).toHaveCount(1)
     const avatar = page.getByAltText(name, { exact: true })
     await expect.poll(() => avatar.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
-    await expect(avatar).toHaveAttribute("src", /(?:\/assets\/team-|^data:image\/png;base64,)/)
+    await expect(avatar).toHaveAttribute("src", expectedAvatar)
     await expect(page.getByAltText("灵犀", { exact: true })).toHaveCount(0)
     await page.locator('[data-component="prompt-input"]').fill("继续分析")
     await page.locator('[data-action="prompt-submit"]').click()

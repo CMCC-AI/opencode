@@ -122,7 +122,7 @@ test("sidebar keeps its rounded edge when resized and folded", async ({ page }, 
   await expect(sidebar).toHaveCSS("width", `${before.width + delta}px`)
 })
 
-for (const [width, height] of [[1440, 900], [1440, 768], [1024, 768], [390, 844]]) {
+for (const [width, height] of [[1440, 900], [1440, 768], [1024, 768], [640, 844], [639, 844], [390, 844]]) {
   test(`Wiki and industry overview headings align at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await page.emulateMedia({ reducedMotion: "reduce" })
@@ -132,10 +132,12 @@ for (const [width, height] of [[1440, 900], [1440, 768], [1024, 768], [390, 844]
     const industry = page.getByRole("heading", { name: "产业洞察专家团", exact: true })
     await expectPageBrandBar(page, industry)
     const industryTop = (await industry.boundingBox())!.y
+    const industrySize = await industry.evaluate((el) => getComputedStyle(el).fontSize)
 
     await page.goto("/knowledge")
     const wiki = page.getByRole("heading", { name: "DeepInsight Wiki", exact: true })
     await expectPageBrandBar(page, wiki)
+    await expect(wiki).toHaveCSS("font-size", industrySize)
     expect((await wiki.boundingBox())!.y).toBeCloseTo(industryTop, 1)
   })
 }
@@ -174,7 +176,7 @@ for (const width of [1680, 1440, 1280, 390, 320]) {
     const wide = width >= 1280
     const badges = banner.locator("img.cmcc-expert-banner-badges")
     await expect(cards.first().locator("img")).toHaveCSS("width", wide ? "72px" : "60px")
-    await expect(heading).toHaveCSS("font-size", wide ? "28.8px" : "24px")
+    await expect(heading).toHaveCSS("font-size", width <= 639 ? "30px" : "44px")
     await expect(banner).toHaveCSS("min-height", wide ? "192px" : "160px")
     if (wide) {
       await expect(badges).toBeVisible()

@@ -54,7 +54,7 @@ async function setup(page: Page, olderPairs = 0) {
         code: 200,
         data: sessions.map((session, index) => ({
           id: `business-${session.id}`,
-          agentType: index === 2 ? "deeptrading" : "deepinsight",
+          agentType: session.id === "ses_general_history" ? "lingxi" : index === 2 ? "deeptrading" : "deepinsight",
           title: session.title,
           query: session.title,
           directoryPath: homeDirectory,
@@ -72,7 +72,7 @@ async function setup(page: Page, olderPairs = 0) {
     return route.fulfill({ json: sessions.slice(0, limit === null ? sessions.length : Number(limit)) })
   })
   await page.route("**/session/status*", (route) => route.fulfill({ json: { ses_deep_history: { type: "busy" } } }))
-  await page.route(/\/session\/ses_\w+_history(\?|$)/, (route) =>
+  await page.route(/\/session\/(?:ses_\w+_history|ses_old_\d+)(\?|$)/, (route) =>
     route.fulfill({
       json: sessions.find((session) => new URL(route.request().url()).pathname.endsWith(session.id)),
     }),
@@ -141,6 +141,26 @@ test("PC sidebar appends merged history in batches of 64 without moving the scro
   await expect(rows.last()).toContainText("旧研究 #69")
   await expect(rows).toHaveCount(149)
   expect(requests).toEqual([])
+
+  const bottom = await list.evaluate((el) => el.scrollTop)
+  const oldest = row(page, "旧对话 #69")
+  await expect(oldest.getByText("深度研究", { exact: true })).toBeVisible()
+  await oldest.getByRole("button").first().click()
+  await expect(page).toHaveURL(/\/session\/ses_old_69$/)
+  await expect(page.getByRole("heading", { name: "旧对话 #69" })).toBeVisible()
+  await expect(oldest.getByText("深度研究", { exact: true })).toBeVisible()
+  await expect(rows).toHaveCount(149)
+  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeCloseTo(bottom, 0)
+  // A profile refresh replaces the user/workspace objects, not their identity.
+  const profile = page.waitForResponse((res) => new URL(res.url()).pathname === "/api/user/profile")
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+  await profile
+  await expect(rows).toHaveCount(149)
+  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeCloseTo(bottom, 0)
+  await row(page, "旧研究 #69").getByRole("button").first().click()
+  await expect(page).toHaveURL(/\/general-deepinsight\/session\/quick-old-69$/)
+  await expect(rows).toHaveCount(149)
+  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeCloseTo(bottom, 0)
 })
 
 for (const width of [1440, 390]) {
@@ -165,7 +185,6 @@ for (const width of [1440, 390]) {
         const style = getComputedStyle(element)
         return [style.color, style.backgroundColor, style.borderColor, style.fontSize, style.lineHeight, style.height]
       })
-    // 侧栏历史有 running 任务时每 10s 整体重载（<For> 按引用重建行节点），样式对比需容忍行重建瞬间拿到游离节点
     await expect(async () => {
       expect(await labelStyle(quick)).toEqual(await labelStyle(deep))
     }).toPass()

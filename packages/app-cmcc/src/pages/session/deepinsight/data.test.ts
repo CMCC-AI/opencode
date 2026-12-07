@@ -32,7 +32,8 @@ test("exact root identity keeps ordinary deepinsight-typed conversations and chi
   expect(shouldUseDeepInsightPage({ agent: DEEPINSIGHT_LEAD_AGENT, parentID: "root" })).toBe(false)
   expect(shouldUseDeepInsightPage({ agent: "build" }, "deepinsight")).toBe(false)
   expect(cmccHistoryProduct("deepinsight", DEEPINSIGHT_LEAD_AGENT)?.label).toBe("深度研究")
-  expect(cmccHistoryProduct("deepinsight", "build")?.label).toBe("通用对话")
+  expect(cmccHistoryProduct("deepinsight", "build")?.label).toBe("深度研究")
+  expect(cmccHistoryProduct("lingxi", "build")?.label).toBe("通用对话")
 })
 
 describe.each([false, true])("observed research shape: repeated=%s", (repeated) => {

@@ -7,7 +7,8 @@ export function isGeneralConversation(input: {
   dedicated: boolean
 }) {
   if (!input.session || input.session.parentID || input.dedicated) return false
-  if (input.agentType?.trim().toLowerCase() !== "deepinsight") return false
+  const type = input.agentType?.trim().toLowerCase()
+  if (type !== "lingxi" && type !== "deepinsight") return false
   return [input.session.agent, input.initialAgent].every((agent) => !agent || agent === "build" || agent === "plan")
 }
 

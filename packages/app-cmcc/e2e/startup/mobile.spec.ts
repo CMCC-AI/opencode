@@ -26,6 +26,7 @@ async function setup(page: Page, options: { skills?: boolean; vision?: boolean; 
   const now = Date.now()
   const sessions: (typeof homeSession & { metadata?: Record<string, string> })[] = [
     { ...homeSession, id: "ses_mobile_chat", title: "手机通用历史", agent: "build" },
+    { ...homeSession, id: "ses_mobile_lens", title: "解读照片中的文字", agent: lens },
     { ...homeSession, id: "ses_mobile_finance", title: "财经快速历史", agent: finance },
     ...deepHistory.map(([id, agent, title]) => ({
       ...homeSession, id: `ses_mobile_${id}`, title, agent,
@@ -537,6 +538,25 @@ test("mobile design, supported assistants and mutually exclusive finance selecti
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("分析一次")
 })
 
+test("DeepLens history uses an amber desktop label and a matching mobile icon", async ({ page }) => {
+  await setup(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/app")
+  const row = page.locator('[data-component="cmcc-history-row"]').filter({ hasText: "解读照片中的文字" })
+  const badge = row.locator('[data-slot="session-product-label"]')
+  await expect(badge).toHaveText("拍照即懂")
+  await expect(badge).toHaveCSS("background-color", "rgb(255, 244, 204)")
+  await expect(badge).toHaveCSS("color", "rgb(128, 88, 0)")
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto("/mobile")
+  await menu(page).click()
+  const item = page.getByRole("dialog", { name: "导航" }).getByRole("button", { name: /^解读照片中的文字/ })
+  const mark = item.locator(".di-mobile-history-mark")
+  await expect(mark).toHaveCSS("background-color", "rgb(255, 244, 204)")
+  await expect(mark.locator("svg")).toHaveCSS("color", "rgb(128, 88, 0)")
+  await expect(item).not.toContainText("拍照即懂")
+})
+
 test("mobile history shares ownership and deletion, and opens both research sources read-only", async ({ page }, info) => {
   const calls = await setup(page)
   await page.goto("/mobile")
@@ -627,6 +647,7 @@ for (const [name, agent] of [["灵犀", "build"], ["AI+推荐", "shoppers-pro/sh
     await input.fill("检查手机助手路由")
     await page.getByRole("button", { name: "发送", exact: true }).click()
     await expect.poll(() => calls.agents).toEqual([agent])
+    if (name === "灵犀") expect(calls.queries[0].agentType).toBe("lingxi")
   })
 }
 

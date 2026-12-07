@@ -302,6 +302,16 @@ function CmccSidebar() {
     )
   }
 
+  const historyProduct = (session: Session) => {
+    const type = dockapi.sessions.findByOpenCodeId(session.id)?.agentType.trim().toLowerCase()
+    if (type === "lingxi" || type === "deepinsight") return cmccHistoryProduct(type)
+    const data = sync().session.data
+    const messages = data.message[session.id] ?? []
+    return cmccHistoryProduct(type, mstockMention(messages, data.part) ? "mstock/mstock" : session.agent,
+      messages.filter((message) => message.role === "user")
+        .sort((left, right) => left.time.created - right.time.created || left.id.localeCompare(right.id))[0]?.agent)
+  }
+
   const removeSession = (session: Session) => {
     sync().session.set("info", session.id, undefined)
     sync().session.evict(session.id)
@@ -452,23 +462,21 @@ function CmccSidebar() {
           </div>
           <ResearchHistory sessions={conversations()} renderOpenCode={(session) => (
             <CmccSessionRow
-              session={session}
-              active={activeSession(session)}
-              running={sync().session.data.session_working(session.id)}
-              product={cmccHistoryProduct(dockapi.sessions.findByOpenCodeId(session.id)?.agentType, mstockMention(sync().session.data.message[session.id] ?? [], sync().session.data.part) ? "mstock/mstock" : session.agent,
-                sync().session.data.message[session.id]?.filter((message) => message.role === "user")
-                  .sort((left, right) => left.time.created - right.time.created || left.id.localeCompare(right.id))[0]?.agent)}
-              timeLabel={cmccHistoryTime(sessionUpdatedAt(session))}
+              session={session()}
+              active={activeSession(session())}
+              running={sync().session.data.session_working(session().id)}
+              product={historyProduct(session())}
+              timeLabel={cmccHistoryTime(sessionUpdatedAt(session()))}
               knowledgeName={
-                cmccKnowledgeNotebookForSession(knowledgeNotebooks(), session)?.name ??
-                cmccKnowledgeSessionReference(session)?.name
+                cmccKnowledgeNotebookForSession(knowledgeNotebooks(), session())?.name ??
+                cmccKnowledgeSessionReference(session())?.name
               }
               openSession={openSession}
               deleteSession={(session) => setRemoval("session", session)}
               publishCase={
                 cmccCasePublishingAllowed(
                   dockapi.user?.casePublishAllowed,
-                  dockapi.sessions.findByOpenCodeId(session.id)?.agentType,
+                  dockapi.sessions.findByOpenCodeId(session().id)?.agentType,
                 )
                   ? publishCase
                   : undefined

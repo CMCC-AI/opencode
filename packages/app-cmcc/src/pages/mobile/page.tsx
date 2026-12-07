@@ -11,7 +11,7 @@ import { useServer } from "@/context/server"
 import { useServerSync } from "@/context/server-sync"
 import { useTabs, type DraftTab } from "@/context/tabs"
 import { cmccHistoryTime } from "@/utils/cmcc-history-time"
-import { cmccHistoryProduct } from "@/utils/cmcc-history-product"
+import { CMCC_DEEP_RESEARCH_PRODUCT, cmccHistoryProduct } from "@/utils/cmcc-history-product"
 import { cmccArtifactWorkspace } from "@/utils/cmcc-workspace"
 import { pathKey } from "@/utils/path-key"
 import { setV2Toast, ToastRegion } from "@/utils/toast"
@@ -117,7 +117,8 @@ export default function MobilePage() {
       updated: session.time.updated || Date.parse(binding.updatedAt),
       open: true,
       delete: true,
-      label: "research" in mode ? cmccHistoryProduct(mode.research, session.agent)!.label : mobileAssistants[mode.assistant].name,
+      label: binding.agentType.trim().toLowerCase() === "deepinsight" ? CMCC_DEEP_RESEARCH_PRODUCT.label
+        : "research" in mode ? cmccHistoryProduct(mode.research, session.agent)!.label : mobileAssistants[mode.assistant].name,
       session,
       mode,
     }

@@ -127,13 +127,13 @@ export function engineLabel(value: string) {
 
 export function productLabel(value: string, engine: string) {
   if (engine === "langgraph" && value === "general-deepinsight") return "通用深度研究"
-  if (value === "deepinsight") return "通用对话 / 深度研究"
   return cmccHistoryProduct(value)?.label ?? value
 }
 
 export const productOptions: [string, string][] = [
   ["", "全部类型"],
-  ["deepinsight", `通用对话 / ${CMCC_DEEP_RESEARCH_PRODUCT.label}`],
+  ["lingxi", productLabel("lingxi", "opencode")],
+  ["deepinsight", CMCC_DEEP_RESEARCH_PRODUCT.label],
   ["general-deepinsight", "通用深度研究（LangGraph）"],
   ...[
     "deeptrading",

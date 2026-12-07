@@ -46,7 +46,7 @@ import { useSync } from "@/context/sync"
 import { useTerminal } from "@/context/terminal"
 import { PromptInput } from "@/components/prompt-input"
 import { isGeneralConversation } from "./session/general-chat"
-import { cmccTeamAvatarUrl, cmccTeamExpertByAgent } from "@/utils/cmcc-experts"
+import { cmccTeamChatAvatarUrl, cmccTeamExpertByAgent } from "@/utils/cmcc-experts"
 import "./session/general-chat.css"
 import { useSettingsCommand } from "@/components/settings-dialog"
 import { type FollowupDraft, sendFollowupDraft } from "@/components/prompt-input/submit"
@@ -327,7 +327,7 @@ export default function Page() {
     if (!agent) return
     const team = cmccTeamExpertByAgent(agent)
     if (team && (team.quickAgent === agent || team.liteQuickAgent === agent)) {
-      return { agent, name: team.name, avatar: cmccTeamAvatarUrl(team) }
+      return { agent, name: team.name, avatar: cmccTeamChatAvatarUrl(team) }
     }
   })
   const deepTrading = createMemo(() => !quickChat() && shouldUseDeepTradingPage(info(), businessAgentType(), initialUserAgent()))

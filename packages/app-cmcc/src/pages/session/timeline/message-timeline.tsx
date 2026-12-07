@@ -95,7 +95,7 @@ type TimelineRowByTag<T extends TimelineRow.TimelineRow["_tag"]> = Extract<Timel
 
 const timelineFallbackItemSize = 60
 type DisclosureState = Record<string, boolean | undefined>
-const timelineCache = new Map<string, { measurements: VirtualItem[]; toolOpen: DisclosureState; progressOpen: DisclosureState }>()
+const timelineCache = new Map<string, { measurements: VirtualItem[]; toolOpen: DisclosureState }>()
 
 const taskDescription = (part: PartType, sessionID: string) => {
   if (part.type !== "tool" || part.tool !== "task") return
@@ -419,7 +419,7 @@ export function MessageTimeline(props: {
   }
 
   const [toolOpen, setToolOpen] = createStore<DisclosureState>(cached?.toolOpen ?? {})
-  const [progressOpen, setProgressOpen] = createStore<DisclosureState>(cached?.progressOpen ?? {})
+  const [progressOpen, setProgressOpen] = createStore<DisclosureState>({})
   const [renderOverscan, setRenderOverscan] = createSignal(initialMeasurements?.length || coldBottomMount ? 6 : 20)
   let resizePinnedIndexes: number[] = []
   let resizePinFrame: number | undefined
@@ -552,7 +552,6 @@ export function MessageTimeline(props: {
     timelineCache.set(ownerSessionKey, {
       measurements: virtualizer.takeSnapshot(),
       toolOpen: { ...toolOpen },
-      progressOpen: { ...progressOpen },
     })
     while (timelineCache.size > 16) timelineCache.delete(timelineCache.keys().next().value!)
     if (bottomAnchorFrame !== undefined) cancelAnimationFrame(bottomAnchorFrame)
@@ -1071,12 +1070,35 @@ export function MessageTimeline(props: {
   }
 
   function TimelineProgress(input: { row: Accessor<TimelineRowMap["Progress"]>; onSizeChange?: () => void }) {
-    const key = () => `${input.row().userMessageID}:${input.row().section}`
-    const open = () => progressOpen[key()] ?? true
+    const running = createMemo(() => input.row().running)
+    const key = () => `${input.row().userMessageID}:${input.row().section}:${running()}`
+    const open = () => progressOpen[key()] ?? running()
     const body = createUniqueId()
     const groups = createMemo(() => new Map(input.row().groups.map((group) => [group.key, group] as const)))
     const groupKeys = createMemo(() => Array.from(groups().keys()))
-    const running = () => !input.row().stopped && workingTurn(input.row().userMessageID)
+    createEffect(on(running, () => {
+      setProgressOpen(key(), undefined)
+      input.onSizeChange?.()
+    }, { defer: true }))
+
+    const followProgress = (viewport: HTMLDivElement) => {
+      createEffect(() => {
+        if (!running()) return
+        let following = true
+        const onScroll = () => {
+          following = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 2
+        }
+        const observer = new ResizeObserver(() => {
+          if (following) viewport.scrollTop = viewport.scrollHeight
+        })
+        observer.observe(viewport.firstElementChild!)
+        viewport.addEventListener("scroll", onScroll, { passive: true })
+        onCleanup(() => {
+          observer.disconnect()
+          viewport.removeEventListener("scroll", onScroll)
+        })
+      })
+    }
 
     return (
       <div class="cmcc-chat-progress">
@@ -1095,18 +1117,20 @@ export function MessageTimeline(props: {
           <Icon name={open() ? "chevron-down" : "chevron-right"} size="small" />
         </button>
         <Show when={open()}>
-          <div id={body} class="cmcc-chat-progress-body">
-            <For each={groupKeys()}>
-              {(key) => (
-                <Show when={groups().get(key)}>
-                  {(group) => renderAssistantPartGroup(
-                    () => ({ userMessageID: input.row().userMessageID, group: group() }),
-                    input.onSizeChange,
-                    true,
-                  )}
-                </Show>
-              )}
-            </For>
+          <div id={body} ref={followProgress} class="cmcc-chat-progress-viewport" data-scrollable={running() || undefined}>
+            <div class="cmcc-chat-progress-body">
+              <For each={groupKeys()}>
+                {(key) => (
+                  <Show when={groups().get(key)}>
+                    {(group) => renderAssistantPartGroup(
+                      () => ({ userMessageID: input.row().userMessageID, group: group() }),
+                      input.onSizeChange,
+                      true,
+                    )}
+                  </Show>
+                )}
+              </For>
+            </div>
           </div>
         </Show>
       </div>

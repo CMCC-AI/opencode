@@ -343,6 +343,7 @@ export function createPromptSubmit(input: PromptSubmitInput) {
     }
 
     const projectDirectory = dockapi.workspace?.directoryPath ?? sdk().directory
+    const agent = selectedAgent ?? currentAgent!.name
     const isNewSession = !params.id
     const knowledge = input.knowledge?.()
     const isDockApiRootSession = isNewSession && !knowledge && projectDirectory === dockapi.workspace?.directoryPath
@@ -432,7 +433,9 @@ export function createPromptSubmit(input: PromptSubmitInput) {
           if (isDockApiRootSession) {
             if (!text.trim()) throw new DockApiError("新会话需要输入文本问题")
             if (!artifactDirectory) throw new DockApiError("新会话缺少产物目录")
-            const agentType = (draftID ? tabs.draft(draftID).expertID : undefined) ?? dockapi.agentType
+            const draft = draftID ? tabs.draft(draftID) : undefined
+            const general = draft?.homeTeamPicker || draft?.mobileOwner !== undefined || agent === "build" || agent === "plan"
+            const agentType = draft?.expertID ?? (general ? "lingxi" : dockapi.agentType)
             const binding = await dockapi.sessions.create({ agentType, query: text, artifactDirectory })
             const openCodeSession = asOpenCodeSession(binding.openCodeSession)
             if (!openCodeSession) throw new DockApiError("业务会话未返回有效的 OpenCode session")
@@ -492,7 +495,6 @@ export function createPromptSubmit(input: PromptSubmitInput) {
       modelID: currentModel.id,
       providerID: currentModel.provider.id,
     }
-    const agent = selectedAgent ?? currentAgent!.name
     const draft: FollowupDraft = {
       sessionID: session.id,
       sessionDirectory,

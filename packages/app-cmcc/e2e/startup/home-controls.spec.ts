@@ -170,7 +170,13 @@ test("Jiutian models show their own group and logo on the home and conversation 
   await trigger.click()
   const dialog = page.getByRole("dialog", { name: "选择模型" })
   await expect(dialog.getByText("九天", { exact: true }).locator("..").locator(logo)).toBeVisible()
-  await expect(dialog.getByRole("button", { name: "Jiutian-236B", exact: true })).toBeVisible()
+  await dialog.getByRole("button", { name: "Jiutian-236B", exact: true }).click()
+  await expect(trigger.locator(logo)).toBeVisible()
+  await trigger.click()
+  await dialog.getByRole("button", { name: "Kimi 测试模型", exact: true }).click()
+  await expect(trigger).toContainText("Kimi 测试模型")
+  await expect(trigger.locator("svg use[href$='#moonshotai']")).toHaveCount(1)
+  await expect(trigger.locator(logo)).toHaveCount(0)
 })
 
 test("Free models remain hidden even when they are the only available models", async ({ page }) => {

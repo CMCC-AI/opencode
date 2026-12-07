@@ -19,6 +19,8 @@ describe("mobile history classification", () => {
   test("uses the actual agent to identify the supported OpenCode conversations", () => {
     expect(mode("build", "deepinsight")).toEqual({ assistant: "lingxi", agent: "build" })
     expect(mode("plan", "deepinsight")).toEqual({ assistant: "lingxi", agent: "build" })
+    expect(mode("build", "lingxi")).toEqual({ assistant: "lingxi", agent: "build" })
+    expect(mode("plan", "lingxi")).toEqual({ assistant: "lingxi", agent: "build" })
     expect(mode(agents.finance.quick, "deeptrading")).toEqual({
       assistant: "finance", agent: agents.finance.quick,
     })
