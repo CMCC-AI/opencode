@@ -5,9 +5,32 @@ import { homeDirectory, setupHomePage } from "./home-fixture"
 test.use({ locale: "zh-CN" })
 
 for (const cached of [false, true]) {
-  test(`graph starts at minimum size without resetting layout preferences (cached=${cached})`, async ({ page }, info) => {
+  test(`graph fits all nodes, focuses a curved link and resets layout on entry (cached=${cached})`, async ({ page }, info) => {
     await page.setViewportSize({ width: 1920, height: 1080 })
     await setupHomePage(page, { models: true })
+    // Record a painted Bezier midpoint to exercise native canvas hit-testing rather than guessed coordinates.
+    await page.addInitScript(() => {
+      const proto = CanvasRenderingContext2D.prototype
+      const move = proto.moveTo
+      const curve = proto.quadraticCurveTo
+      const starts = new WeakMap<CanvasRenderingContext2D, { x: number; y: number }>()
+      proto.moveTo = function (x, y) {
+        starts.set(this, { x, y })
+        move.call(this, x, y)
+      }
+      proto.quadraticCurveTo = function (cx, cy, x, y) {
+        const start = starts.get(this)
+        if (start && this.canvas.closest('[data-testid="knowledge-graph-canvas"]')) {
+          const t = this.getTransform()
+          const point = t.transformPoint({ x: (start.x + 2 * cx + x) / 4, y: (start.y + 2 * cy + y) / 4 })
+          const { canvas } = this
+          canvas.dataset.curve = JSON.stringify({
+            x: point.x * canvas.clientWidth / canvas.width, y: point.y * canvas.clientHeight / canvas.height,
+          })
+        }
+        curve.call(this, cx, cy, x, y)
+      }
+    })
     const errors: string[] = []
     page.on("pageerror", (error) => errors.push(error.message))
     const notebook = {
@@ -59,22 +82,32 @@ for (const cached of [false, true]) {
     await page.route(/\/session\/ses_graph_size_test(?:\?.*)?$/, (route) =>
       route.request().isNavigationRequest() ? route.fallback() : route.fulfill({ json: session }),
     )
+    const labels = cached ? Array.from({ length: 13 }, (_, i) => `知识页 ${i + 1}`) : ["研究主题", "研究方法", "研究结论"]
+    const links = cached
+      ? [...Array.from({ length: 11 }, (_, i) => [0, i + 1]), ...[0, 3, 4, 5, 6].map((i) => [1, i])]
+      : [[0, 1], [1, 2], [2, 0]]
+    let documentReads = 0
+    await page.route("**/file/content?*", (route) => {
+      if (!new URL(route.request().url()).searchParams.get("path")?.startsWith("02_LLM_Wiki/page-")) return route.fallback()
+      documentReads++
+      return route.fulfill({ json: { type: "text", content: "知识页正文" } })
+    })
     await page.route("**/file/knowledge-graph?*", (route) => route.fulfill({
       json: {
-        nodes: ["研究主题", "研究方法", "研究结论"].map((label, index) => ({
+        nodes: labels.map((label, index) => ({
           id: `02_LLM_Wiki/page-${index}.md`,
           path: `02_LLM_Wiki/page-${index}.md`,
           label,
-          degree: 2,
-          inDegree: 1,
-          outDegree: 1,
+          degree: links.filter((edge) => edge.includes(index)).length,
+          inDegree: links.filter(([, to]) => to === index).length,
+          outDegree: links.filter(([from]) => from === index).length,
           x: 0,
           y: 0,
         })),
-        edges: [0, 1, 2].map((index) => ({
+        edges: links.map(([from, to], index) => ({
           id: `edge-${index}`,
-          source: `02_LLM_Wiki/page-${index}.md`,
-          target: `02_LLM_Wiki/page-${(index + 1) % 3}.md`,
+          source: `02_LLM_Wiki/page-${from}.md`,
+          target: `02_LLM_Wiki/page-${to}.md`,
         })),
       },
     }))
@@ -91,26 +124,66 @@ for (const cached of [false, true]) {
     const repulsion = page.getByRole("slider", { name: /节点斥力/ })
     await expect(size).toHaveValue("0.65")
     await expect(size).toHaveAttribute("min", "0.65")
-    await expect(distance).toHaveValue(cached ? "95" : "70")
-    await expect(repulsion).toHaveValue(cached ? "250" : "120")
-    await expect.poll(() => canvas.evaluate((canvas: HTMLCanvasElement) => {
-      const pixels = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data
-      let colored = 0
-      for (let index = 0; index < pixels.length; index += 4)
-        if (pixels[index] === 58 && pixels[index + 1] === 143 && pixels[index + 2] === 117) colored++
-      return colored
-    })).toBeGreaterThan(20)
+    await expect(distance).toHaveValue("180")
+    await expect(repulsion).toHaveValue("800")
+    const nodeCenters = (rgb = [97, 163, 145]) => canvas.evaluate((canvas: HTMLCanvasElement, rgb) => {
+      const { width, height } = canvas
+      const pixels = canvas.getContext("2d")!.getImageData(0, 0, width, height).data
+      const blobs: { x: number; y: number; sx: number; sy: number; count: number }[] = []
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] !== rgb[0] || pixels[i + 1] !== rgb[1] || pixels[i + 2] !== rgb[2] || pixels[i + 3] !== 255) continue
+        const x = (i / 4) % width, y = Math.floor(i / 4 / width)
+        const blob = blobs.find((p) => Math.hypot(p.x - x, p.y - y) < 32)
+        if (blob) {
+          blob.sx += x
+          blob.sy += y
+          blob.count++
+        } else blobs.push({ x, y, sx: x, sy: y, count: 1 })
+      }
+      return blobs.map(({ sx, sy, count }) => ({ x: Math.round(sx / count), y: Math.round(sy / count) }))
+    }, rgb)
+    await expect(page.getByRole("button", { name: "重新运行力导向布局" })).toBeVisible()
+    await expect.poll(async () => (await nodeCenters()).length).toBe(cached ? 4 : 3)
+    if (cached) {
+      for (const [rgb, expected] of [
+        [[146, 161, 180], 7], [[116, 143, 194], 1], [[196, 153, 89], 1],
+      ] as const) await expect.poll(async () => (await nodeCenters([...rgb])).length).toBe(expected)
+    }
     await page.screenshot({ path: info.outputPath("graph-default.png") })
+
+    if (!cached) {
+      await page.getByRole("button", { name: "图谱参数", exact: true }).click()
+      const status = page.getByTestId("knowledge-graph-canvas").getByRole("status")
+      const original = await nodeCenters()
+      const curve = JSON.parse((await canvas.getAttribute("data-curve"))!)
+      await canvas.click({ position: curve })
+      await expect(status).toHaveText("已选中引用关系")
+      await expect.poll(async () => (await nodeCenters()).length).toBe(2)
+      await page.screenshot({ path: info.outputPath("graph-focused.png") })
+      await page.keyboard.press("Escape")
+      await expect(status).toBeEmpty()
+      await expect.poll(nodeCenters).toEqual(original)
+      await canvas.click({ position: curve })
+      await expect(status).not.toBeEmpty()
+      await canvas.click({ position: { x: 3, y: 3 } })
+      await expect(status).toBeEmpty()
+      await expect.poll(nodeCenters).toEqual(original)
+      expect(documentReads).toBe(0)
+      const scale = await canvas.evaluate((el: HTMLCanvasElement) => el.clientWidth / el.width)
+      await canvas.click({ position: { x: original[0].x * scale, y: original[0].y * scale } })
+      await expect.poll(() => documentReads).toBe(1)
+      await page.getByRole("button", { name: "图谱参数", exact: true }).click()
+    }
 
     await size.focus()
     await page.keyboard.press("End")
     await expect(size).toHaveValue("1.6")
     await distance.focus()
-    await page.keyboard.press("ArrowRight")
+    await page.keyboard.press("ArrowLeft")
     await repulsion.focus()
-    await page.keyboard.press("ArrowRight")
-    await expect(distance).toHaveValue(cached ? "100" : "75")
-    await expect(repulsion).toHaveValue(cached ? "260" : "130")
+    await page.keyboard.press("ArrowLeft")
+    await expect(distance).toHaveValue("175")
+    await expect(repulsion).toHaveValue("790")
     await page.getByRole("button", { name: "图谱参数", exact: true }).click()
     await page.getByRole("button", { name: "图谱参数", exact: true }).click()
     await expect(size).toHaveValue("1.6")
@@ -119,8 +192,8 @@ for (const cached of [false, true]) {
     await expect(canvas).toBeVisible()
     await page.getByRole("button", { name: "图谱参数", exact: true }).click()
     await expect(size).toHaveValue("0.65")
-    await expect(distance).toHaveValue(cached ? "100" : "75")
-    await expect(repulsion).toHaveValue(cached ? "260" : "130")
+    await expect(distance).toHaveValue("180")
+    await expect(repulsion).toHaveValue("800")
     await size.focus()
     await page.keyboard.press("End")
     await expect(size).toHaveValue("1.6")
@@ -130,8 +203,8 @@ for (const cached of [false, true]) {
     await expect(canvas).toBeVisible()
     await page.getByRole("button", { name: "图谱参数", exact: true }).click()
     await expect(size).toHaveValue("0.65")
-    await expect(distance).toHaveValue(cached ? "100" : "75")
-    await expect(repulsion).toHaveValue(cached ? "260" : "130")
+    await expect(distance).toHaveValue("180")
+    await expect(repulsion).toHaveValue("800")
     expect(errors).toEqual([])
   })
 }

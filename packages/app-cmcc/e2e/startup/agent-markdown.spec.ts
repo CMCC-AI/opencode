@@ -993,6 +993,52 @@ for (const width of [1440, 390]) {
   })
 }
 
+test("workbench questions fold by rendered lines and keep the attachment and full copy", async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 1680, height: 900 })
+  await context.grantPermissions(["clipboard-read", "clipboard-write"])
+  const data = await prepare(page, teams.find((team) => team.id === "zhengqi-visit-intel")!, true)
+  const [first, followup] = data.transcripts.get(data.root.id)!.filter((msg) => msg.info.role === "user")
+  const question = "请核对以下数据：\n" + JSON.stringify({ items: Array.from({ length: 12 }, (_, i) => ({ index: i })) }, null, 2)
+  const firstPart = first!.parts[0]!
+  const nextPart = followup!.parts[0]!
+  if (firstPart.type !== "text" || nextPart.type !== "text") throw new Error("Missing question text")
+  firstPart.text = question
+  nextPart.text = ["请确认以下报告的数据来源和统计范围，并列出需要进一步核实的问题。", "二", "三", "四"].join("\n")
+  first!.parts.push({ ...firstPart, id: "input-file", type: "file", filename: "data.json",
+    mime: "application/json", url: "file:///repo/attachments/data.json?opencode-attachment=reference" })
+  await page.goto(`/server/${base64Encode(baseURL!)}/session/${data.root.id}`)
+  const questions = page.locator('[data-workbench-turn] [data-role="user"]')
+  const firstBubble = questions.first()
+  const more = firstBubble.getByRole("button", { name: "更多", exact: true })
+  await expect(more).toHaveAttribute("aria-expanded", "false")
+  const preview = firstBubble.locator(`[id="${await more.getAttribute("aria-controls")}"]`)
+  const lines = () => preview.evaluate((el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight))
+  expect(await lines()).toBe(4)
+  await expect(firstBubble.getByText("data.json", { exact: true })).toBeVisible()
+  await firstBubble.hover()
+  await firstBubble.getByRole("button", { name: "复制消息" }).click()
+  const copied = await page.evaluate(() => navigator.clipboard.readText())
+  expect(copied.replaceAll("\r\n", "\n")).toBe(question)
+  await more.focus()
+  await page.keyboard.press("Enter")
+  const less = firstBubble.getByRole("button", { name: "收起", exact: true })
+  await expect(less).toHaveAttribute("aria-expanded", "true")
+  expect(await lines()).toBeGreaterThan(4)
+  await less.click()
+  expect(await lines()).toBe(4)
+
+  const nextMore = questions.last().getByRole("button", { name: "更多", exact: true })
+  await expect(nextMore).toHaveCount(0)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await narrow(page, 390)
+  await expect(nextMore).toBeVisible()
+  await nextMore.click()
+  await expect(more).toHaveAttribute("aria-expanded", "false")
+  await page.setViewportSize({ width: 1680, height: 900 })
+  await expect(questions.last().getByRole("button", { name: /^(更多|收起)$/ })).toHaveCount(0)
+  expect(data.errors).toEqual([])
+})
+
 for (const touch of [false, true]) {
   test.describe(`feedback actions with ${touch ? "touch" : "mouse"}`, () => {
     test.use({ hasTouch: touch, viewport: { width: touch ? 390 : 1440, height: 1000 } })

@@ -2,12 +2,13 @@ import { Markdown } from "@opencode-ai/session-ui/markdown"
 import { IconButton } from "@opencode-ai/ui/icon-button"
 import { Icon } from "@opencode-ai/ui/icon"
 import { Tooltip } from "@opencode-ai/ui/tooltip"
-import { For, Index, Show, createEffect, createMemo, on, onCleanup, type JSX } from "solid-js"
+import { For, Index, Show, createEffect, createMemo, createUniqueId, on, onCleanup, onMount, useContext, type JSX } from "solid-js"
 import { createStore } from "solid-js/store"
 import { showToast } from "@/utils/toast"
 import type { AgentNodeView, AgentWorkbench, WorkbenchMessage } from "./model"
 import { completedExpertElapsed } from "./session-adapter"
 import { groupWorkbenchMessages } from "./conversation-turns"
+import { MobileHistoryContext } from "./mobile-history-context"
 import "./card-surfaces.css"
 import "./reply-actions.css"
 
@@ -99,7 +100,45 @@ export function WorkbenchConversation(props: {
   )
 }
 
+function WorkbenchQueryText(props: { text: string; messageKey: string }) {
+  const lines = 4
+  const id = createUniqueId()
+  const [state, setState] = createStore({ long: false, expanded: false })
+  let content!: HTMLDivElement
+  onMount(() => {
+    // Measure the unclipped text so reflow is detected even while the preview stays four lines tall.
+    const observer = new ResizeObserver(([entry]) => {
+      const long = entry.contentRect.height > lines * parseFloat(getComputedStyle(content).lineHeight) + 1
+      setState("long", long)
+      if (!long) setState("expanded", false)
+    })
+    observer.observe(content)
+    onCleanup(() => observer.disconnect())
+  })
+  createEffect(on(() => props.messageKey, () => setState("expanded", false), { defer: true }))
+  return (
+    <>
+      <div id={id} class="overflow-clip" style={{ "max-height": state.expanded ? undefined : `${lines}lh` }}>
+        <div ref={content} class="[overflow-wrap:anywhere]">{props.text}</div>
+      </div>
+      <Show when={state.long}>
+        <button
+          type="button"
+          class="mt-1 inline-flex items-center gap-1 text-[13px] font-medium text-[#435f93] hover:underline"
+          aria-expanded={state.expanded}
+          aria-controls={id}
+          onClick={() => setState("expanded", (expanded) => !expanded)}
+        >
+          {state.expanded ? "收起" : "更多"}
+          <Icon name="chevron-down" size="small" class={state.expanded ? "rotate-180" : undefined} />
+        </button>
+      </Show>
+    </>
+  )
+}
+
 function WorkbenchMessagePanel(props: { message: WorkbenchMessage; cacheKey: string; streaming?: boolean }) {
+  const mobileHistory = useContext(MobileHistoryContext)
   return (
     <article
       data-workbench-message={props.message.id}
@@ -125,7 +164,9 @@ function WorkbenchMessagePanel(props: { message: WorkbenchMessage; cacheKey: str
           tabIndex={-1}
           class="max-w-full whitespace-pre-wrap break-words rounded-[8px] bg-[#e9ecf3] px-4 py-3 text-[14px] leading-6 text-[#323949]"
         >
-          {props.message.text}
+          <Show when={!mobileHistory} fallback={props.message.text}>
+            <WorkbenchQueryText text={props.message.text} messageKey={props.cacheKey} />
+          </Show>
         </div>
       </Show>
       <Show when={props.message.attachments?.length}>

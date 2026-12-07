@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test"
 import { selectHomeTeam, setupHomePage } from "./home-fixture"
+import { expectPageBrandBar } from "../utils/expect-page-brand-bar"
 
 test.use({ locale: "zh-CN", reducedMotion: "reduce" })
 const baseline = process.env.MARKDOWN_PHASE?.startsWith("logo-before")
@@ -80,14 +81,55 @@ for (const width of [1440, 390]) {
       await page.screenshot({ path: info.outputPath("homepage.png") })
     })
 
-  test(`DeepLens uses the standalone brand mark at ${width}`, async ({ page }, info) => {
+  test(`DeepLens uses the shared page brand bar at ${width}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 })
     await setupHomePage(page)
     await page.goto("/deeplens")
     if (width < 760) await page.getByRole("button", { name: "隐藏左栏", exact: true }).click()
-    await ready(page.locator('[data-testid="cmcc-deeplens-showcase"] .brand-symbol'), "/brand/logo.svg")
+    await page.getByRole("img", { name: "移动智能 MobileAI", exact: true }).hover({ trial: true })
+    await expectPageBrandBar(page, page.locator(".product-name"))
     await expect(page.locator(".product-name")).toHaveText("DeepLens拍照即懂")
+    const showcase = page.getByTestId("cmcc-deeplens-showcase")
+    const canvas = showcase.locator(".deeplens-canvas")
+    await expect(canvas).toHaveAttribute("data-scene-index", "0")
+    const qr = showcase.getByAltText("DeepLens 手机体验二维码")
+    await expect(showcase.locator(".phone-caption")).toHaveText("01 / 08")
+    await expect(showcase.locator(".phone-caption")).toHaveCSS("justify-content", "flex-end")
+    await expect.poll(() => qr.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+    await expect(showcase.locator(".scene-dot")).toHaveCount(8)
+    const qa = showcase.getByRole("button", { name: "查看围绕内容多轮问答" })
+    await qa.click()
+    await expect(qa).toHaveAttribute("aria-pressed", "true")
+    await expect(showcase.locator(".stage-intro h2")).toHaveText("围绕内容多轮问答")
+    await expect(showcase.getByAltText("DeepLens 智能问答", { exact: true })).toHaveCSS("opacity", "1")
+    await expect(showcase.getByAltText("DeepLens 拍照和上传首页", { exact: true })).toHaveCSS("opacity", "0")
+    const geometry = await canvas.evaluate((el) => {
+      const box = (selector: string) => el.querySelector(selector)!.getBoundingClientRect()
+      const rect = el.getBoundingClientRect()
+      const stage = box(".demo-stage")
+      const phone = box(".phone")
+      return {
+        ratio: rect.width / rect.height,
+        titleX: box(".product-name").left, columnX: box(".scan-column").left,
+        stageRatio: stage.width / stage.height,
+        phoneX: (phone.left + phone.width / 2 - stage.left) / stage.width,
+        separated: box(".capability-qa").right < phone.left && box(".capability-questions").left > phone.right,
+        dotsClear: box(".scene-progress").bottom <= box(".workflow").top + 0.5,
+      }
+    })
+    expect(geometry.ratio).toBeCloseTo(1360 / 860, 3)
+    expect(geometry.titleX).toBeCloseTo(geometry.columnX, 0)
+    expect(geometry.stageRatio).toBeCloseTo(644 / 596, 2)
+    expect(geometry.phoneX).toBeCloseTo(0.5, 2)
+    expect(geometry.separated && geometry.dotsClear).toBe(true)
     await page.screenshot({ path: info.outputPath("deeplens.png") })
+    await showcase.getByRole("button", { name: "场景 8", exact: true }).click()
+    await expect(showcase.locator(".scene-count")).toHaveText("08 / 08")
+    await showcase.getByRole("button", { name: /拍照上传/ }).click()
+    await expect(canvas).toHaveAttribute("data-scene-index", "0")
+    if (width < 760) await page.getByRole("button", { name: "展开左栏", exact: true }).click()
+    await page.getByRole("button", { name: "产业洞察", exact: true }).click()
+    await expectPageBrandBar(page, page.getByRole("heading", { name: "产业洞察专家团" }))
   })
 
   test(`landing header, footer and favicon use the standalone brand mark at ${width}`, async ({ page }, info) => {

@@ -1,8 +1,16 @@
 import type { DataSet, Edge, Network, Node, Options } from "vis-network/standalone"
-import { createEffect, createSignal, on, onCleanup, onMount, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js"
 import { createStore } from "solid-js/store"
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/utils/cmcc-knowledge"
-import { Persist, persisted } from "@/utils/persist"
+
+const graphBands = [
+  { min: 0, label: "0–1", color: "#92a1b4" },
+  { min: 2, label: "2–4", color: "#61a391" },
+  { min: 5, label: "5–9", color: "#748fc2" },
+  { min: 10, label: "10+", color: "#c49959" },
+]
+const accent = "#477bc5"
+const defaults = { nodeScale: 0.65, linkDistance: 180, repulsion: 800 }
 
 export function ForceKnowledgeGraph(props: {
   nodes: KnowledgeGraphNode[]
@@ -16,14 +24,12 @@ export function ForceKnowledgeGraph(props: {
   const [ready, setReady] = createSignal(false)
   const [simulating, setSimulating] = createSignal(false)
   const [settings, setSettings] = createSignal(false)
-  const [sizing, setSizing] = createStore({ nodeScale: 0.65 })
-  const [preferences, setPreferences] = persisted(
-    Persist.global("knowledge-graph"),
-    createStore({
-      linkDistance: 70,
-      repulsion: 120,
-    }),
-  )
+  const [preferences, setPreferences] = createStore({ ...defaults })
+  const [edgeID, setEdgeID] = createSignal<string>()
+  const focusedEdge = createMemo(() => {
+    const id = edgeID()
+    return id === undefined ? undefined : props.edges.find((edge) => edge.id === id)
+  })
   let container: HTMLDivElement | undefined
   let network: Network | undefined
   let nodeData: DataSet<Node> | undefined
@@ -72,15 +78,15 @@ export function ForceKnowledgeGraph(props: {
           strokeColor: color.background,
           strokeWidth: 4,
         },
-        shadow: { enabled: true, color: "rgba(0, 0, 0, 0.12)", size: 8, x: 0, y: 2 },
+        shadow: { enabled: true, color: "rgba(0, 0, 0, 0.09)", size: 5, x: 0, y: 1 },
       },
       edges: {
         arrowStrikethrough: false,
-        arrows: { to: { enabled: true, scaleFactor: 0.32 } },
-        color: { color: color.edge, highlight: "#d49a35", hover: "#d49a35", opacity: 0.38 },
-        hoverWidth: 1.8,
-        selectionWidth: 2.2,
-        smooth: false,
+        arrows: { to: { enabled: true, scaleFactor: 0.22 } },
+        hoverWidth: 0.5,
+        selectionWidth: 0.8,
+        smooth: { enabled: true, type: "curvedCW", roundness: 0.14 },
+        font: { color: accent, size: 12, align: "top", strokeWidth: 3, strokeColor: color.background },
         width: 0.8,
       },
       layout: { improvedLayout: false, randomSeed: 7 },
@@ -104,40 +110,65 @@ export function ForceKnowledgeGraph(props: {
     }
   }
 
-  const graphNode = (node: KnowledgeGraphNode): Node => {
+  const graphNode = (
+    node: KnowledgeGraphNode,
+    palette: ReturnType<typeof colors>,
+    focus?: KnowledgeGraphEdge,
+  ): Node => {
     const active = props.selection === node.id
     const hit = props.matched.has(node.id)
-    const dimmed = Boolean(props.query) && !hit
-    const background = graphColor(node)
+    const endpoint = focus && (focus.source === node.id || focus.target === node.id)
+    const dimmed = focus ? !endpoint : Boolean(props.query) && !hit
+    const background = dimmed ? "rgba(135, 144, 155, 0.22)" : graphColor(node)
     return {
       id: node.id,
       label: node.degree > 0 || active || hit ? truncate(node.label, 24) : "",
       title: `${node.label}\n${node.degree} 个关联`,
-      size: (8 + Math.min(15, Math.sqrt(node.degree) * 3.2)) * sizing.nodeScale,
+      size: (8 + Math.min(15, Math.sqrt(node.degree) * 3.2)) * preferences.nodeScale,
+      borderWidth: endpoint ? 2 : 0,
+      chosen: !focus,
+      shadow: !dimmed,
+      scaling: { label: { drawThreshold: endpoint ? 0 : 5 } },
       color: {
-        background: dimmed ? withAlpha(background, 0.2) : background,
-        border: active || hit ? "#d49a35" : background,
-        highlight: { background, border: "#d49a35" },
-        hover: { background, border: "#d49a35" },
+        background,
+        border: endpoint || (!focus && (active || hit)) ? accent : background,
+        highlight: { background, border: accent },
+        hover: { background, border: accent },
       },
-      font: { color: dimmed ? colors().muted : colors().text },
+      font: { color: dimmed ? (focus ? "rgba(135, 144, 155, 0.45)" : palette.muted) : palette.text },
     }
   }
 
-  const graphEdge = (edge: KnowledgeGraphEdge): Edge => ({
-    id: edge.id,
-    from: edge.source,
-    to: edge.target,
-    color:
-      props.selection && edge.source !== props.selection && edge.target !== props.selection
-        ? { color: colors().edge, opacity: 0.1 }
-        : undefined,
-  })
+  const graphEdge = (
+    edge: KnowledgeGraphEdge,
+    palette: ReturnType<typeof colors>,
+    focus?: KnowledgeGraphEdge,
+  ): Edge => {
+    const selected = focus?.id === edge.id
+    const unrelated = props.selection && edge.source !== props.selection && edge.target !== props.selection
+    return {
+      id: edge.id,
+      from: edge.source,
+      to: edge.target,
+      label: selected ? "引用" : "",
+      scaling: { label: { drawThreshold: 0 } },
+      chosen: !focus,
+      width: selected ? 2 : 0.8,
+      color: {
+        color: selected ? accent : palette.edge,
+        highlight: accent,
+        hover: "#7999c8",
+        opacity: selected ? 1 : focus || unrelated ? 0.13 : 0.42,
+      },
+    }
+  }
 
   const syncGraph = () => {
     if (!network || !nodeData || !edgeData) return
-    const nextNodes = props.nodes.map(graphNode)
-    const nextEdges = props.edges.map(graphEdge)
+    const palette = colors()
+    const focus = focusedEdge()
+    const nextNodes = props.nodes.map((node) => graphNode(node, palette, focus))
+    const nextEdges = props.edges.map((edge) => graphEdge(edge, palette, focus))
     const nextNodeIDs = new Set(nextNodes.map((node) => node.id))
     const nextEdgeIDs = new Set(nextEdges.map((edge) => edge.id))
     nodeData.remove(nodeData.getIds().filter((id) => !nextNodeIDs.has(id)))
@@ -154,6 +185,10 @@ export function ForceKnowledgeGraph(props: {
       setSimulating(true)
       network.setOptions(options())
       network.stabilize(64)
+    }
+    if (focus) {
+      network.selectEdges([focus.id])
+      return
     }
     if (props.selection && nextNodeIDs.has(props.selection)) {
       network.selectNodes([props.selection], true)
@@ -184,8 +219,8 @@ export function ForceKnowledgeGraph(props: {
     stopSimulationLater()
   }
 
-  const fit = () =>
-    network?.fit({ animation: { duration: 650, easingFunction: "easeInOutQuad" }, maxZoomLevel: 1.25 })
+  const fit = (animate = true) =>
+    network?.fit({ animation: animate && { duration: 450, easingFunction: "easeInOutQuad" }, maxZoomLevel: 1.25 })
 
   const zoom = (factor: number) => {
     if (!network) return
@@ -205,7 +240,7 @@ export function ForceKnowledgeGraph(props: {
         stopSimulation()
         if (!fitAfterStabilization) return
         fitAfterStabilization = false
-        fit()
+        fit(false)
       })
       network.on("dragStart", (event) => {
         if (event.nodes.length === 0) return
@@ -219,22 +254,20 @@ export function ForceKnowledgeGraph(props: {
         stopSimulationLater()
       })
       network.on("click", (event) => {
-        if (event.nodes.length !== 1) return
-        const node = props.nodes.find((item) => item.id === String(event.nodes[0]))
-        if (node) props.select(node)
+        if (event.nodes.length === 1) {
+          setEdgeID(undefined)
+          const node = props.nodes.find((item) => item.id === String(event.nodes[0]))
+          if (node) props.select(node)
+        } else {
+          setEdgeID(event.edges.length === 1 ? String(event.edges[0]) : undefined)
+          if (event.edges.length) container?.focus({ preventScroll: true })
+        }
       })
       setReady(true)
-      syncGraph()
     })
   })
 
   createEffect(() => {
-    props.nodes
-    props.edges
-    props.selection
-    props.matched
-    props.query
-    sizing.nodeScale
     if (ready()) syncGraph()
   })
 
@@ -248,10 +281,16 @@ export function ForceKnowledgeGraph(props: {
     ),
   )
 
+  createEffect(on([() => props.selection, () => props.query], () => setEdgeID(undefined), { defer: true }))
+  createEffect(() => {
+    if (edgeID() !== undefined && !focusedEdge()) setEdgeID(undefined)
+  })
+
   createEffect(
     on(
       () => props.resetKey,
       () => {
+        setEdgeID(undefined)
         if (ready()) fit()
       },
       { defer: true },
@@ -265,11 +304,22 @@ export function ForceKnowledgeGraph(props: {
   })
 
   return (
-    <div class="absolute inset-0" data-testid="knowledge-graph-canvas">
+    <div
+      class="absolute inset-0 flex flex-col"
+      data-testid="knowledge-graph-canvas"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && focusedEdge()) {
+          event.stopPropagation()
+          setEdgeID(undefined)
+        }
+      }}
+    >
       <div
         ref={container}
-        class="size-full touch-none"
+        tabIndex={-1}
+        class="relative min-h-0 flex-1 touch-none outline-none"
         role="img"
+        aria-description="拖动节点或平移画布，滚轮缩放。点击节点打开文档，点击连线查看引用，按 Esc 取消高亮。"
         aria-label={`可拖拽知识关系图谱，${props.nodes.length} 个节点，${props.edges.length} 条关系`}
       />
       <Show when={!ready()}>
@@ -277,51 +327,78 @@ export function ForceKnowledgeGraph(props: {
           <span class="size-5 animate-spin rounded-full border-2 border-v2-border-border-strong border-r-transparent" />
         </div>
       </Show>
-      <div class="absolute bottom-2 right-2 flex items-center gap-1 rounded-[7px] border border-v2-border-border-base bg-v2-background-bg-layer-01/95 p-1 shadow-sm">
-        <GraphControl label="缩小" click={() => zoom(0.8)}>−</GraphControl>
-        <GraphControl label="放大" click={() => zoom(1.25)}>+</GraphControl>
-        <GraphControl label="适配全部节点" click={fit}>◎</GraphControl>
-        <GraphControl label={simulating() ? "暂停布局" : "重新运行力导向布局"} click={() => {
-          if (!network) return
-          if (simulating()) {
-            network.stopSimulation()
-            setSimulating(false)
-            return
-          }
-          reheat()
-        }}>
-          {simulating() ? "Ⅱ" : "▶"}
-        </GraphControl>
-        <GraphControl label="图谱参数" active={settings()} click={() => setSettings((value) => !value)}>⚙</GraphControl>
-      </div>
-      <Show when={settings()}>
-        <div class="absolute bottom-12 right-2 w-[210px] rounded-[9px] border border-v2-border-border-base bg-v2-background-bg-layer-01/95 p-3 shadow-lg backdrop-blur-sm">
-          <GraphRange
-            label="节点大小"
-            min={0.65}
-            max={1.6}
-            step={0.05}
-            value={sizing.nodeScale}
-            input={(value) => setSizing("nodeScale", value)}
-          />
-          <GraphRange
-            label="连线距离"
-            min={35}
-            max={180}
-            step={5}
-            value={preferences.linkDistance}
-            input={(value) => setPreferences("linkDistance", value)}
-          />
-          <GraphRange
-            label="节点斥力"
-            min={30}
-            max={800}
-            step={10}
-            value={preferences.repulsion}
-            input={(value) => setPreferences("repulsion", value)}
-          />
+      <div class="relative flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-2 pb-2">
+        <div aria-label="节点关联数图例" class="flex flex-wrap items-center gap-2 text-[10px] text-v2-text-text-muted">
+          <span>关联数</span>
+          <For each={graphBands}>
+            {(band) => (
+              <span class="inline-flex items-center gap-1">
+                <i aria-hidden="true" class="size-2 rounded-full" style={{ background: band.color }} />
+                {band.label}
+              </span>
+            )}
+          </For>
         </div>
-      </Show>
+        <span class="sr-only" role="status">
+          {focusedEdge() ? "已选中引用关系" : ""}
+        </span>
+        <div class="ml-auto flex items-center gap-1 rounded-[7px] border border-v2-border-border-base bg-v2-background-bg-layer-01/95 p-1 shadow-sm">
+          <GraphControl label="缩小" click={() => zoom(0.8)}>
+            −
+          </GraphControl>
+          <GraphControl label="放大" click={() => zoom(1.25)}>
+            +
+          </GraphControl>
+          <GraphControl label="适配全部节点" click={() => fit()}>
+            ◎
+          </GraphControl>
+          <GraphControl
+            label={simulating() ? "暂停布局" : "重新运行力导向布局"}
+            click={() => {
+              if (!network) return
+              if (simulating()) {
+                network.stopSimulation()
+                setSimulating(false)
+                return
+              }
+              reheat()
+            }}
+          >
+            {simulating() ? "Ⅱ" : "▶"}
+          </GraphControl>
+          <GraphControl label="图谱参数" active={settings()} click={() => setSettings((value) => !value)}>
+            ⚙
+          </GraphControl>
+        </div>
+        <Show when={settings()}>
+          <div class="absolute bottom-full right-2 mb-1 w-[210px] rounded-[9px] border border-v2-border-border-base bg-v2-background-bg-layer-01/95 p-3 shadow-lg backdrop-blur-sm">
+            <GraphRange
+              label="节点大小"
+              min={defaults.nodeScale}
+              max={1.6}
+              step={0.05}
+              value={preferences.nodeScale}
+              input={(value) => setPreferences("nodeScale", value)}
+            />
+            <GraphRange
+              label="连线距离"
+              min={35}
+              max={defaults.linkDistance}
+              step={5}
+              value={preferences.linkDistance}
+              input={(value) => setPreferences("linkDistance", value)}
+            />
+            <GraphRange
+              label="节点斥力"
+              min={30}
+              max={defaults.repulsion}
+              step={10}
+              value={preferences.repulsion}
+              input={(value) => setPreferences("repulsion", value)}
+            />
+          </div>
+        </Show>
+      </div>
     </div>
   )
 }
@@ -369,20 +446,10 @@ function GraphRange(props: {
 }
 
 function graphColor(node: KnowledgeGraphNode) {
-  if (node.degree >= 10) return "#c8892d"
-  if (node.degree >= 5) return "#557ac2"
-  if (node.degree >= 2) return "#3a8f75"
-  return "#7d8da0"
+  return (graphBands.findLast((band) => node.degree >= band.min) ?? graphBands[0]).color
 }
 
 function truncate(value: string, length: number) {
   if (value.length <= length) return value
   return `${value.slice(0, length - 1)}…`
-}
-
-function withAlpha(color: string, alpha: number) {
-  if (!/^#[0-9a-f]{6}$/i.test(color)) return color
-  return `${color}${Math.round(alpha * 255)
-    .toString(16)
-    .padStart(2, "0")}`
 }

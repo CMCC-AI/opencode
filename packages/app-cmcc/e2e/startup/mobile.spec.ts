@@ -609,12 +609,25 @@ test("completed mobile LangGraph reports remain readable without the replay tool
 
 test("mobile opens each deep expert and multi-stock history in its own read-only view", async ({ page }) => {
   const calls = await setup(page)
+  const sessionID = "ses_mobile_zhengqi-visit-intel"
+  const text = Array.from({ length: 8 }, (_, i) => `第${i + 1}条资料`).join("\n")
+  calls.messages.set(sessionID, [{
+    info: { id: "msg-query", sessionID, role: "user", agent: "zhengqi-visit-intel/zhengqi-visit-intel-team-lead",
+      time: { created: 1000 }, model: { providerID: "test", modelID: "test" } },
+    parts: [{ id: "part-query", sessionID, messageID: "msg-query", type: "text", text }],
+  }])
   await page.goto("/mobile")
   for (const [id, , title, panel] of deepHistory) {
     await menu(page).click()
     await page.getByRole("dialog", { name: "导航" }).getByText(title, { exact: true }).click()
     await expect(page).toHaveURL(new RegExp(`/mobile/history/opencode/ses_mobile_${id}$`))
     await expect(page.getByRole("button", { name: "研究内容" })).toHaveAttribute("aria-pressed", "true")
+    if (id === "zhengqi-visit-intel") {
+      const bubble = page.locator('[data-component="workbench-query-bubble"]').first()
+      await expect(bubble).toHaveText(text)
+      await expect(bubble.getByRole("button", { name: "更多" })).toHaveCount(0)
+      expect(await bubble.evaluate((el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight))).toBeGreaterThan(7)
+    }
     await page.getByRole("button", { name: "研究结果" }).click()
     const results = page.getByRole("navigation", { name: panel, exact: true })
     await expect(results).toBeVisible()

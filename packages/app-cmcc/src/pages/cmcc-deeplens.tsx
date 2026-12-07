@@ -1,6 +1,7 @@
 import { Icon } from "@opencode-ai/ui/icon"
-import { createEffect, createMemo, For, onCleanup, onMount } from "solid-js"
+import { createEffect, createMemo, For, onCleanup, onMount, Show } from "solid-js"
 import { createStore } from "solid-js/store"
+import { CmccPageBrandBar } from "@/components/cmcc-page-brand-bar"
 import deeplensQr from "@/assets/deeplens/qr-code.png"
 import homeScreen from "@/assets/deeplens/screens/home.webp"
 import analysisOverviewScreen from "@/assets/deeplens/screens/analysis-overview.webp"
@@ -247,6 +248,7 @@ export function CmccDeepLensFrame(props: { active: boolean }) {
       class="absolute inset-0 z-10 flex min-h-0 min-w-0 flex-col bg-white"
       classList={{ "invisible pointer-events-none": !props.active }}
     >
+      <Show when={props.active}><CmccPageBrandBar /></Show>
       <div ref={page} class="cmcc-deeplens-page" data-testid="cmcc-deeplens-showcase">
         <main
           class="deeplens-canvas"
@@ -254,12 +256,9 @@ export function CmccDeepLensFrame(props: { active: boolean }) {
           data-scene-index={state.scene}
         >
           <header class="brand-header">
-            <div class="brand-lockup">
-              <img src="/brand/logo.svg" alt="九天" class="brand-symbol" />
-              <div class="product-name">
-                <span>DeepLens</span>
-                <strong>拍照即懂</strong>
-              </div>
+            <div class="product-name">
+              <span>DeepLens</span>
+              <strong>拍照即懂</strong>
             </div>
             <p class="brand-subtitle">拍照或上传会议PPT、海报、学术资料，AI秒级提取结构化洞见，支持深度追问互动</p>
           </header>
@@ -344,7 +343,6 @@ export function CmccDeepLensFrame(props: { active: boolean }) {
                   </For>
                 </div>
                 <div class="phone-caption">
-                  <span class="live-state">自动演示中</span>
                   <span class="scene-count">{sceneCount()}</span>
                 </div>
               </div>

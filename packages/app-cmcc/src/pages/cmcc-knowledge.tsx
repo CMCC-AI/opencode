@@ -2597,9 +2597,6 @@ function KnowledgeGraphPanel(props: {
             resetKey={resetKey()}
             select={props.select}
           />
-          <div class="pointer-events-none absolute bottom-2 left-2 rounded-[6px] border border-v2-border-border-base bg-v2-background-bg-layer-01/90 px-2 py-1 text-[10px] text-v2-text-text-faint">
-            拖动节点 · 滚轮缩放 · 拖动空白处平移 · 点击打开文档
-          </div>
         </Show>
       </div>
       <Show when={props.onDetailDrag}>
