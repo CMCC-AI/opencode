@@ -488,6 +488,66 @@ test("desktop classic conversations fold the process, not the final answer", asy
   expect(data.errors).toEqual([])
 })
 
+for (const turns of [1, 8]) {
+  test(`completed classic progress keeps its position ${turns === 1 ? "without overflow" : "near the bottom"}`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const data = await setupGeneralChat(page, {
+      agentType: "deepinsight",
+      agent: "deepinsight/deepinsight-quick",
+      turns,
+    })
+    const parts = data.messages.at(-1)!.parts
+    const [tool, answer] = parts.splice(0)
+    parts.push(
+      ...Array.from({ length: turns === 1 ? 30 : 18 }, (_, index) => ({
+        ...tool!,
+        id: `part-tool-${index}`,
+        callID: `call-tool-${index}`,
+      })),
+      { ...answer!, id: "part-z-answer", text: "这是正式回复。".repeat(turns === 1 ? 2 : 40) },
+    )
+    await page.goto(data.href(baseURL!))
+    const thinking = page.getByRole("button", { name: "已完成思考", exact: true }).last()
+    await expect(thinking).toHaveAttribute("aria-expanded", "false")
+    const viewport = page.locator(".scroll-view__viewport").filter({ has: thinking })
+    const position = () =>
+      thinking.evaluate((button) => {
+        const root = button.closest<HTMLElement>(".scroll-view__viewport")!
+        return {
+          top: root.scrollTop,
+          height: root.scrollHeight,
+          clientHeight: root.clientHeight,
+          remaining: root.scrollHeight - root.clientHeight - root.scrollTop,
+          buttonTop: button.getBoundingClientRect().top - root.getBoundingClientRect().top,
+        }
+      })
+    await expect.poll(async () => (await position()).remaining).toBeLessThanOrEqual(2)
+    if (turns === 1) {
+      const collapsed = await position()
+      expect(collapsed.height).toBe(collapsed.clientHeight)
+    } else {
+      await viewport.hover({ position: { x: 8, y: 100 } })
+      await page.mouse.wheel(0, -40)
+      await expect.poll(async () => Math.abs((await position()).remaining - 40)).toBeLessThanOrEqual(2)
+    }
+    await expect(thinking).toBeInViewport({ ratio: 1 })
+    const before = await position()
+
+    await thinking.click()
+    await expect(thinking).toHaveAttribute("aria-expanded", "true")
+    await expect.poll(async () => (await position()).height - before.height).toBeGreaterThan(600)
+    expect((await position()).top).toBeCloseTo(before.top, 0)
+    expect((await position()).buttonTop).toBeCloseTo(before.buttonTop, 0)
+
+    await thinking.press("Space")
+    await expect(thinking).toHaveAttribute("aria-expanded", "false")
+    await expect.poll(async () => (await position()).height).toBe(before.height)
+    expect((await position()).top).toBeCloseTo(before.top, 0)
+    expect((await position()).buttonTop).toBeCloseTo(before.buttonTop, 0)
+    expect(data.errors).toEqual([])
+  })
+}
+
 test("live classic progress follows within twelve lines and folds when the answer starts", async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const data = await setupGeneralChat(page, { turns: 1, running: true })

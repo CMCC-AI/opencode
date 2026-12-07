@@ -47,6 +47,7 @@ import { useTerminal } from "@/context/terminal"
 import { PromptInput } from "@/components/prompt-input"
 import { isGeneralConversation } from "./session/general-chat"
 import { cmccTeamChatAvatarUrl, cmccTeamExpertByAgent } from "@/utils/cmcc-experts"
+import { CMCC_DEEPLENS_PRODUCT, cmccHistoryProduct } from "@/utils/cmcc-history-product"
 import "./session/general-chat.css"
 import { useSettingsCommand } from "@/components/settings-dialog"
 import { type FollowupDraft, sendFollowupDraft } from "@/components/prompt-input/submit"
@@ -200,6 +201,7 @@ export default function Page() {
     rightStartX: 0,
     rightStartWidth: 0,
     scrollGesture: 0,
+    keepTimelinePosition: false,
     scroll: {
       overflow: false,
       bottom: true,
@@ -340,6 +342,11 @@ export default function Page() {
   const dedicatedAnalysis = createMemo(() => deepTrading() || deepInspect() || zhengqi() || shoppers() || deepGeo() || aiScience() || deepInsight() || mstock())
   const contentPanelWidth = createMemo(() => (dedicatedAnalysis() ? "100%" : sessionPanelWidth()))
   const isChildSession = createMemo(() => !!info()?.parentID)
+  const deepLensHistory = createMemo(
+    () =>
+      !isChildSession() &&
+      cmccHistoryProduct(businessAgentType(), info()?.agent, initialUserAgent()) === CMCC_DEEPLENS_PRODUCT,
+  )
   const generalChat = createMemo(() =>
     !!quickChat() || (settings.general.newLayoutDesigns() && isGeneralConversation({
       session: info(),
@@ -1246,13 +1253,19 @@ export default function Page() {
 
   const autoScroll = createAutoScroll({
     working: () => true,
+    shouldFollow: () => !ui.keepTimelinePosition,
     overflowAnchor: "none",
   })
+  const resumeAutoScroll = () => {
+    setUi("keepTimelinePosition", false)
+    autoScroll.resume()
+  }
   createEffect(
     on(
       () => params.id,
       (id, previous) => {
         if (!id || !previous || id === previous) return
+        setUi("keepTimelinePosition", false)
         if (location.hash || store.messageId || ui.pendingMessage) return
         autoScroll.resume()
       },
@@ -1293,7 +1306,7 @@ export default function Page() {
 
   const resumeScroll = () => {
     setStore("messageId", undefined)
-    autoScroll.resume()
+    resumeAutoScroll()
     scrollToEnd()
     clearMessageHash()
 
@@ -1326,6 +1339,7 @@ export default function Page() {
 
   const markUserScroll = () => {
     scrollMark += 1
+    if (ui.keepTimelinePosition) setUi("keepTimelinePosition", false)
   }
 
   createResizeObserver(
@@ -1675,7 +1689,7 @@ export default function Page() {
 
       const el = scroller
       const delta = next - dockHeight
-      const stick = el
+      const stick = el && !ui.keepTimelinePosition
         ? !autoScroll.userScrolled() || el.scrollHeight - el.clientHeight - el.scrollTop < 10 + Math.max(0, delta)
         : false
 
@@ -1703,7 +1717,7 @@ export default function Page() {
     autoScroll: {
       pause: autoScroll.pause,
       forceScrollToBottom: () => {
-        autoScroll.resume()
+        resumeAutoScroll()
         scrollToEnd()
       },
     },
@@ -1797,7 +1811,7 @@ export default function Page() {
             controls={inputController()}
             hideVariantControl={generalChat()}
             expandComposerOnFocus={!generalChat()}
-            hideAgentControl={dedicatedAnalysis()}
+            hideAgentControl={dedicatedAnalysis() || (isDesktop() && deepLensHistory())}
             selectedExpertAgent={quickChat()?.agent}
             ref={(el) => {
               inputRef = el
@@ -2112,7 +2126,10 @@ export default function Page() {
                               onUserScroll={markUserScroll}
                               onHistoryScroll={onHistoryScroll}
                               onAutoScrollInteraction={autoScroll.handleInteraction}
+                              keepScrollPosition={() => ui.keepTimelinePosition}
+                              onKeepScrollPosition={() => setUi("keepTimelinePosition", true)}
                               shouldAnchorBottom={() =>
+                                !ui.keepTimelinePosition &&
                                 !location.hash && !store.messageId && !ui.pendingMessage && !autoScroll.userScrolled()
                               }
                               centered={centered()}

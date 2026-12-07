@@ -5,6 +5,7 @@ import { useI18n } from "../context/i18n"
 
 export interface ScrollViewProps extends ComponentProps<"div"> {
   viewportRef?: (el: HTMLDivElement) => void
+  onScrollGesture?: (viewport: HTMLDivElement) => void
   orientation?: "vertical" | "horizontal" // currently only vertical is fully implemented for thumb
 }
 
@@ -47,7 +48,7 @@ export function ScrollView(props: ScrollViewProps) {
   const merged = mergeProps({ orientation: "vertical" }, props)
   const [local, events, rest] = splitProps(
     merged,
-    ["class", "children", "viewportRef", "orientation", "style"],
+    ["class", "children", "viewportRef", "onScrollGesture", "orientation", "style"],
     [
       "onScroll",
       "onWheel",
@@ -128,6 +129,7 @@ export function ScrollView(props: ScrollViewProps) {
 
     const onPointerMove = (e: PointerEvent) => {
       const { scrollHeight, clientHeight } = viewportRef
+      local.onScrollGesture?.(viewportRef)
       viewportRef.scrollTop = scrollTopFromThumbPointer({
         pointer: e.clientY,
         viewportTop: viewportRef.getBoundingClientRect().top,
@@ -164,6 +166,7 @@ export function ScrollView(props: ScrollViewProps) {
     const next = scrollKey(e)
     if (!next) return
 
+    local.onScrollGesture?.(viewportRef)
     const scrollAmount = viewportRef.clientHeight * 0.8
     const lineAmount = 40
 

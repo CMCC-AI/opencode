@@ -13,6 +13,12 @@ const lingxi = {
 } as const
 
 export const CMCC_DEEP_RESEARCH_PRODUCT = { ...lingxi, label: "深度研究" } as const
+export const CMCC_DEEPLENS_PRODUCT = {
+  label: "拍照即懂",
+  backgroundColor: "#fff4cc",
+  borderColor: "#ebd796",
+  textColor: "#805800",
+} as const
 
 const aiScience = {
   label: "AI+科研",
@@ -25,12 +31,7 @@ const products: Record<string, CmccHistoryProduct> = {
   mstock: { label: "多股对比", backgroundColor: "#e4f5ef", borderColor: "#c6e9dd", textColor: "#187a60" },
   lingxi,
   deepinsight: CMCC_DEEP_RESEARCH_PRODUCT,
-  deeplens: {
-    label: "拍照即懂",
-    backgroundColor: "#fff4cc",
-    borderColor: "#ebd796",
-    textColor: "#805800",
-  },
+  deeplens: CMCC_DEEPLENS_PRODUCT,
   "zhengqi-visit-intel": {
     label: "AI+政企",
     backgroundColor: "#e8f4ff",

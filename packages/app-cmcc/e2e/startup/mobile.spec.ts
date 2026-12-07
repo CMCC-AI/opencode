@@ -538,7 +538,7 @@ test("mobile design, supported assistants and mutually exclusive finance selecti
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("分析一次")
 })
 
-test("DeepLens history uses an amber desktop label and a matching mobile icon", async ({ page }) => {
+test("DeepLens history hides the desktop agent selector and keeps its product badges", async ({ page }) => {
   await setup(page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto("/app")
@@ -547,6 +547,14 @@ test("DeepLens history uses an amber desktop label and a matching mobile icon", 
   await expect(badge).toHaveText("拍照即懂")
   await expect(badge).toHaveCSS("background-color", "rgb(255, 244, 204)")
   await expect(badge).toHaveCSS("color", "rgb(128, 88, 0)")
+  await row.getByRole("button", { name: /^解读照片中的文字/ }).click()
+  const composer = page.locator('[data-component="session-composer"]')
+  await expect(composer.locator('[data-action="prompt-model"]')).toBeVisible()
+  await expect(composer.locator('[data-action="prompt-agent"]')).toHaveCount(0)
+  await expect(composer.locator('[data-action="prompt-submit"]')).toBeVisible()
+  await composer.getByRole("button", { name: "打开更多操作" }).click()
+  const actionMenu = page.locator('[data-component="cmcc-prompt-action-menu"]')
+  await expect(actionMenu.getByRole("button", { name: "添加文件和图片" })).toBeVisible()
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto("/mobile")
   await menu(page).click()

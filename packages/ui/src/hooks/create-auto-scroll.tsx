@@ -5,6 +5,7 @@ import { createResizeObserver } from "@solid-primitives/resize-observer"
 
 export interface AutoScrollOptions {
   working: () => boolean
+  shouldFollow?: () => boolean
   onUserInteracted?: () => void
   overflowAnchor?: "none" | "auto" | "dynamic"
   bottomThreshold?: number
@@ -77,7 +78,7 @@ export function createAutoScroll(options: AutoScrollOptions) {
   }
 
   const scrollToBottom = (force: boolean) => {
-    if (!force && !active()) return
+    if (!force && (!active() || options.shouldFollow?.() === false)) return
 
     if (force && store.userScrolled) setStore("userScrolled", false)
 

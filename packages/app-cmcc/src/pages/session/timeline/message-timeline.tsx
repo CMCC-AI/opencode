@@ -258,6 +258,8 @@ export function MessageTimeline(props: {
   onUserScroll: () => void
   onHistoryScroll: () => void
   onAutoScrollInteraction: (event: MouseEvent) => void
+  keepScrollPosition: () => boolean
+  onKeepScrollPosition: () => void
   shouldAnchorBottom: () => boolean
   centered: boolean
   setContentRef: (el: HTMLDivElement) => void
@@ -446,7 +448,9 @@ export function MessageTimeline(props: {
         return TimelineRow.key(row)
       }
     },
-    anchorTo: "end",
+    get anchorTo() {
+      return props.keepScrollPosition() ? "start" : "end"
+    },
     followOnAppend: true,
     scrollEndThreshold: 80,
     get scrollMargin() {
@@ -487,8 +491,11 @@ export function MessageTimeline(props: {
     }
     resizeItem(index, size)
   }
-  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) =>
-    item.end <= (instance.scrollOffset ?? 0)
+  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) => {
+    // Before the first scroll event, a short timeline can still have its initial "at end" offset.
+    const offset = props.keepScrollPosition() ? listRoot()?.scrollTop : instance.scrollOffset
+    return item.end <= (offset ?? 0)
+  }
   const virtualItemByKey = createMemo(
     () => new Map(virtualizer.getVirtualItems().map((item) => [item.key, item] as const)),
   )
@@ -530,7 +537,7 @@ export function MessageTimeline(props: {
     if (prependAnchorFrame !== undefined) cancelAnimationFrame(prependAnchorFrame)
     bottomAnchorFrame = requestAnimationFrame(() => {
       bottomAnchorFrame = undefined
-      if (sessionKey() !== key) return
+      if (sessionKey() !== key || !props.shouldAnchorBottom()) return
       virtualizer.scrollToEnd()
     })
   }
@@ -1108,6 +1115,11 @@ export function MessageTimeline(props: {
           aria-expanded={open()}
           aria-controls={open() ? body : undefined}
           onClick={() => {
+            if (!running()) {
+              props.onKeepScrollPosition()
+              // Replace any pending end-aligned scroll with the current viewport offset.
+              virtualizer.scrollToOffset(listRoot()?.scrollTop ?? 0)
+            }
             setProgressOpen(key(), !open())
             input.onSizeChange?.()
           }}
@@ -1482,6 +1494,9 @@ export function MessageTimeline(props: {
         onTouchEnd={handleListTouchEnd}
         onTouchCancel={handleListTouchEnd}
         onPointerDown={handleListPointerDown}
+        onScrollGesture={(root) => {
+          if (props.keepScrollPosition()) props.onMarkScrollGesture(root)
+        }}
         onScroll={handleListScroll}
         onClick={props.onAutoScrollInteraction}
         class="relative min-w-0 w-full h-full"
