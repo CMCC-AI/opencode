@@ -1,4 +1,4 @@
-import { cmccTeamExpertByAgent } from "@/utils/cmcc-experts"
+import { cmccMemberAvatarUrl, cmccTeamExpertByAgent } from "@/utils/cmcc-experts"
 import type { ArtifactRoleConfig } from "../agent-workbench/artifacts"
 import { DEEPTRADING_LEAD_AGENT } from "./page-selection"
 
@@ -82,14 +82,7 @@ export const DEEPTRADING_ARTIFACT_ROLES: ArtifactRoleConfig = {
   "40-report.html": { role: "visual-report", label: "可视化报告" },
 }
 
-const AVATARS = import.meta.glob("../../../../../../.opencode/experts/deeptrading/avatars/*.png", {
-  eager: true,
-  import: "default",
-  query: "?url",
-}) as Record<string, string>
-
 export function deepTradingAvatar(agentId: string) {
-  const agent = agentId.split("/").at(-1)
-  if (!agent) return
-  return AVATARS[`../../../../../../.opencode/experts/deeptrading/avatars/${agent}.png`]
+  const member = team!.members.find((item) => item.id === agentId)
+  return member ? cmccMemberAvatarUrl(member) : undefined
 }
