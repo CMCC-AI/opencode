@@ -154,8 +154,11 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
     const configuredModel = () => {
       const configured = sync().data.config.model
       if (!configured) return
-      const [providerID, modelID] = configured.split("/")
-      const model = { providerID, modelID }
+      // Model IDs may contain "/" (e.g. "cmcc/cmcc/flash" = provider "cmcc" + model "cmcc/flash"),
+      // so split on the first slash only, mirroring the server's parseModel.
+      const index = configured.indexOf("/")
+      if (index <= 0) return
+      const model = { providerID: configured.slice(0, index), modelID: configured.slice(index + 1) }
       if (validModel(model)) return model
     }
 

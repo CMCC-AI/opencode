@@ -1,6 +1,6 @@
 export const CMCC_BAILIAN_PROVIDERS = ["alibaba-cn", "alibaba"]
 
-export const CMCC_PREFERRED_MODEL = { providerID: "alibaba-cn", modelID: "qwen3.7-flash" }
+export const CMCC_PREFERRED_MODEL = { providerID: "cmcc", modelID: "cmcc/flash" }
 
 export const CMCC_DEFAULT_MODEL_IDS = [
   "qwen3.8-max",
@@ -15,7 +15,24 @@ export const CMCC_DEFAULT_MODEL_IDS = [
   "deepseek-v4-pro",
 ]
 
-const CMCC_MODEL_ALLOWLIST = new Set(["glm-5.2", ...CMCC_DEFAULT_MODEL_IDS].map((id) => id.toLowerCase()))
+// Models served by the CMCC gateway (provider "cmcc"); IDs keep their upstream prefixes.
+export const CMCC_GATEWAY_MODEL_IDS = [
+  "cmcc/max",
+  "cmcc/plus",
+  "cmcc/flash",
+  "moonshotai/kimi-k3",
+  "moonshotai/kimi-k3.1-pro",
+  "moonshotai/kimi-k3.1-pro-highspeed",
+  "moonshotai/kimi-k2.7-code",
+  "moonshotai/kimi-k2.7-code-highspeed",
+  "moonshotai/kimi-k2.6",
+  "jiutian/jt236b",
+  "z-ai/glm-5.3",
+]
+
+const CMCC_MODEL_ALLOWLIST = new Set(
+  ["glm-5.2", ...CMCC_DEFAULT_MODEL_IDS, ...CMCC_GATEWAY_MODEL_IDS].map((id) => id.toLowerCase()),
+)
 
 export function isCmccWhitelistedModel(model: { id?: string; modelID?: string }) {
   const id = model.id ?? model.modelID
