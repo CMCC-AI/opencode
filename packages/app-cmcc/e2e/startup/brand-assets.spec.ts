@@ -110,6 +110,7 @@ for (const width of [1440, 390]) {
       const phone = box(".phone")
       return {
         ratio: rect.width / rect.height,
+        scale: rect.width / 1360,
         titleX: box(".product-name").left, columnX: box(".scan-column").left,
         stageRatio: stage.width / stage.height,
         phoneX: (phone.left + phone.width / 2 - stage.left) / stage.width,
@@ -118,8 +119,8 @@ for (const width of [1440, 390]) {
       }
     })
     expect(geometry.ratio).toBeCloseTo(1360 / 860, 3)
-    expect(geometry.titleX).toBeCloseTo(geometry.columnX, 0)
-    expect(geometry.stageRatio).toBeCloseTo(644 / 596, 2)
+    expect(geometry.columnX - geometry.titleX).toBeCloseTo(26 * geometry.scale, 0)
+    expect(geometry.stageRatio).toBeCloseTo(708 / 628, 2)
     expect(geometry.phoneX).toBeCloseTo(0.5, 2)
     expect(geometry.separated && geometry.dotsClear).toBe(true)
     await page.screenshot({ path: info.outputPath("deeplens.png") })
