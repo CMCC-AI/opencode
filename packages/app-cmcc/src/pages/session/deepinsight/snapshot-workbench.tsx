@@ -1,6 +1,7 @@
 import { createMemo, type Accessor, type ParentProps } from "solid-js"
 import { createStore } from "solid-js/store"
 import type { DockApiCaseSnapshot } from "@/context/dockapi"
+import { caseStatsOverride } from "@/pages/cases/case-stats-overrides"
 import type { AgentArtifactSource } from "../agent-workbench/artifact-source"
 import { createCaseSnapshotReplay } from "../agent-workbench/snapshot-replay"
 import { createReportLength } from "../agent-workbench/report-length-context"
@@ -39,6 +40,7 @@ export function DeepInsightSnapshotWorkbenchProvider(
       }),
     }),
   )
+  const statsOverride = createMemo(() => caseStatsOverride(props.snapshot().caseCode))
   const actualWorkbench = createMemo(() => {
     const source = snapshotData().workbench
     return {
@@ -47,6 +49,7 @@ export function DeepInsightSnapshotWorkbenchProvider(
       stats: {
         ...source.stats,
         uniqueSearchUrlCount: 0,
+        elapsedMs: statsOverride()?.elapsedMs ?? source.stats.elapsedMs,
       },
     }
   })
@@ -73,7 +76,7 @@ export function DeepInsightSnapshotWorkbenchProvider(
 
   const value: DeepInsightWorkbenchContextValue = {
     workbench: controller.workbench,
-    reportLength,
+    reportLength: () => statsOverride()?.reportCharCount ?? reportLength(),
     sourceCount: createDeepInsightSourceCount({
       scope: () => props.snapshot().caseCode,
       reference: () => deepInsightReferenceArtifact(actualWorkbench().artifacts, actualWorkbench().textReportPath),
