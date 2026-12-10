@@ -41,7 +41,7 @@
 
   .brand-header,
   .experience {
-    width: 1040px;
+    width: 1056px;
     margin-inline: auto;
   }
 
@@ -76,7 +76,7 @@
   .experience {
     display: grid;
     grid-template-columns: 250px minmax(0, 1fr);
-    gap: 40px;
+    gap: 55px;
     height: 680px;
     padding: 12px;
     border: 1px solid var(--lens-border);
