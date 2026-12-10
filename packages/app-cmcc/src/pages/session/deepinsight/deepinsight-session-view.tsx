@@ -56,7 +56,7 @@ export function DeepInsightSessionView(props: { readOnly?: boolean } = {}) {
         onScroll={autoScroll.handleScroll}
         onPointerDown={autoScroll.handleInteraction}
       >
-        <div ref={autoScroll.contentRef} class="mx-auto w-full max-w-[1040px] px-5 pb-32 pt-5 sm:px-8">
+        <div ref={autoScroll.contentRef} data-workbench-conversation-content class="mx-auto w-full max-w-[1040px] px-5 pb-32 pt-5 sm:px-8">
           <WorkbenchQuery workbench={context.workbench()} overview={context.selectedAgentId() === "overview"} />
 
           <Show

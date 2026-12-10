@@ -9,7 +9,6 @@ export default function InspectionCase(props: DedicatedCaseProps) {
     <DeepInspectSnapshotWorkbenchProvider snapshot={props.snapshot} artifactSource={props.artifactSource}>
       <DedicatedCaseLayout
         header={props.header}
-        persistKey="deepinspect-panels"
         label="DeepInspect"
         dagRows={DEEPINSPECT_DAG_LEVELS.length}
         left={<DeepInspectSessionView />}

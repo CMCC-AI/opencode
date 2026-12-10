@@ -12,7 +12,7 @@ const statSymbols: Record<string, string> = {
   科研产物: "artifacts",
 }
 
-export async function expectTeamStatIcons(page: Page) {
+export async function expectTeamStatIcons(page: Page, minHeight = "64px") {
   const cards = page.locator("[data-workbench-stats] > div")
   await expect(cards).toHaveCount(4)
   for (const card of await cards.all()) {
@@ -20,7 +20,7 @@ export async function expectTeamStatIcons(page: Page) {
     const use = card.locator("svg use")
     await expect(use).toHaveAttribute("href", new RegExp(`#${statSymbols[label.trim()]}$`))
     await expect.poll(() => use.evaluate(el => (el as SVGUseElement).getBBox().width)).toBeGreaterThan(0)
-    await expect(card).toHaveCSS("min-height", "64px")
+    await expect(card).toHaveCSS("min-height", minHeight)
   }
 }
 

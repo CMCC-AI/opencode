@@ -1,6 +1,7 @@
 import { createMediaQuery } from "@solid-primitives/media"
 import { createEffect, onCleanup, useContext, type JSX } from "solid-js"
 import { createStore } from "solid-js/store"
+import { useDesktopExpertWorkspace } from "../desktop-workspace"
 import { MobileHistoryContext } from "./mobile-history-context"
 import "./team-panel.css"
 
@@ -27,6 +28,18 @@ export function WorkbenchTeamPanel(props: {
   const frame = "min-h-0 flex-1 overflow-hidden rounded-[8px] border border-[#dfe4ed] bg-white"
   // Keep the progress grid row in place without rendering its contents during replay.
   const progress = () => (props.replaying ? <div aria-hidden="true" /> : props.progress)
+  if (useDesktopExpertWorkspace()) {
+    return (
+      <div
+        data-workbench-team-panel
+        data-desktop-team-panel
+        style={{ "--workspace-dag-min-height": props.dagMinHeight ? `${props.dagMinHeight}px` : undefined }}
+      >
+        {props.dag}
+        <div data-workspace-flow>{progress()}</div>
+      </div>
+    )
+  }
   if (useContext(MobileHistoryContext)) {
     return (
       <div data-workbench-team-panel class={`${frame} grid grid-rows-[minmax(0,1fr)_auto]`}>

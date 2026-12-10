@@ -56,11 +56,11 @@ export function ForceKnowledgeGraph(props: {
       interaction: {
         dragNodes: true,
         dragView: true,
-        hover: true,
-        hoverConnectedEdges: true,
+        hover: false,
         keyboard: false,
         multiselect: false,
         navigationButtons: false,
+        selectable: false,
         selectConnectedEdges: true,
         tooltipDelay: 120,
         zoomSpeed: 0.45,
@@ -83,7 +83,6 @@ export function ForceKnowledgeGraph(props: {
       edges: {
         arrowStrikethrough: false,
         arrows: { to: { enabled: true, scaleFactor: 0.22 } },
-        hoverWidth: 0.5,
         selectionWidth: 0.8,
         smooth: { enabled: true, type: "curvedCW", roundness: 0.14 },
         font: { color: accent, size: 12, align: "top", strokeWidth: 3, strokeColor: color.background },
@@ -144,21 +143,21 @@ export function ForceKnowledgeGraph(props: {
     palette: ReturnType<typeof colors>,
     focus?: KnowledgeGraphEdge,
   ): Edge => {
-    const selected = focus?.id === edge.id
+    const focused = focus?.id === edge.id
     const unrelated = props.selection && edge.source !== props.selection && edge.target !== props.selection
     return {
       id: edge.id,
       from: edge.source,
       to: edge.target,
-      label: selected ? "引用" : "",
+      // vis-network ignores an empty string when updating an existing edge label.
+      label: focused ? "引用" : " ",
       scaling: { label: { drawThreshold: 0 } },
       chosen: !focus,
-      width: selected ? 2 : 0.8,
+      width: focused ? 2 : 0.8,
       color: {
-        color: selected ? accent : palette.edge,
+        color: focused ? accent : palette.edge,
         highlight: accent,
-        hover: "#7999c8",
-        opacity: selected ? 1 : focus || unrelated ? 0.13 : 0.42,
+        opacity: focused ? 1 : focus || unrelated ? 0.13 : 0.42,
       },
     }
   }
@@ -186,11 +185,7 @@ export function ForceKnowledgeGraph(props: {
       network.setOptions(options())
       network.stabilize(64)
     }
-    if (focus) {
-      network.selectEdges([focus.id])
-      return
-    }
-    if (props.selection && nextNodeIDs.has(props.selection)) {
+    if (!focus && props.selection && nextNodeIDs.has(props.selection)) {
       network.selectNodes([props.selection], true)
       return
     }
@@ -243,6 +238,7 @@ export function ForceKnowledgeGraph(props: {
         fit(false)
       })
       network.on("dragStart", (event) => {
+        setEdgeID(undefined)
         if (event.nodes.length === 0) return
         window.clearTimeout(simulationTimer)
         setSimulating(true)
@@ -253,15 +249,12 @@ export function ForceKnowledgeGraph(props: {
         if (event.nodes.length === 0) return
         stopSimulationLater()
       })
+      network.on("zoom", () => setEdgeID(undefined))
       network.on("click", (event) => {
-        if (event.nodes.length === 1) {
-          setEdgeID(undefined)
-          const node = props.nodes.find((item) => item.id === String(event.nodes[0]))
-          if (node) props.select(node)
-        } else {
-          setEdgeID(event.edges.length === 1 ? String(event.edges[0]) : undefined)
-          if (event.edges.length) container?.focus({ preventScroll: true })
-        }
+        const id = network?.getNodeAt(event.pointer.DOM)
+        if (id === undefined) return
+        const node = props.nodes.find((item) => item.id === String(id))
+        if (node) props.select(node)
       })
       setReady(true)
     })
@@ -304,23 +297,21 @@ export function ForceKnowledgeGraph(props: {
   })
 
   return (
-    <div
-      class="absolute inset-0 flex flex-col"
-      data-testid="knowledge-graph-canvas"
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && focusedEdge()) {
-          event.stopPropagation()
-          setEdgeID(undefined)
-        }
-      }}
-    >
+    <div class="absolute inset-0 flex flex-col" data-testid="knowledge-graph-canvas">
       <div
         ref={container}
-        tabIndex={-1}
         class="relative min-h-0 flex-1 touch-none outline-none"
         role="img"
-        aria-description="拖动节点或平移画布，滚轮缩放。点击节点打开文档，点击连线查看引用，按 Esc 取消高亮。"
+        aria-description="拖动节点或平移画布，滚轮缩放。点击节点打开文档，悬停连线查看引用。"
         aria-label={`可拖拽知识关系图谱，${props.nodes.length} 个节点，${props.edges.length} 条关系`}
+        onPointerMove={(event) => {
+          if (!network || event.pointerType === "touch" || event.buttons !== 0) return
+          const bounds = event.currentTarget.getBoundingClientRect()
+          const point = { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
+          const id = network.getNodeAt(point) === undefined ? network.getEdgeAt(point) : undefined
+          setEdgeID(id === undefined ? undefined : String(id))
+        }}
+        onPointerLeave={() => setEdgeID(undefined)}
       />
       <Show when={!ready()}>
         <div class="pointer-events-none absolute inset-0 grid place-items-center">
@@ -339,9 +330,6 @@ export function ForceKnowledgeGraph(props: {
             )}
           </For>
         </div>
-        <span class="sr-only" role="status">
-          {focusedEdge() ? "已选中引用关系" : ""}
-        </span>
         <div class="ml-auto flex items-center gap-1 rounded-[7px] border border-v2-border-border-base bg-v2-background-bg-layer-01/95 p-1 shadow-sm">
           <GraphControl label="缩小" click={() => zoom(0.8)}>
             −

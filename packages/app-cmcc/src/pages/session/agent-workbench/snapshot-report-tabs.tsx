@@ -1,28 +1,40 @@
 import { Markdown } from "@opencode-ai/session-ui/markdown"
 import { WorkbenchFileIcon } from "./artifact-file-icon"
-import { For, Match, Show, Switch, createEffect, createMemo, type Accessor } from "solid-js"
+import { For, Match, Show, Switch, createEffect, createMemo, on, type Accessor, type JSX } from "solid-js"
 import { createStore } from "solid-js/store"
 import { PdfPreview } from "@/components/pdf-preview-lazy"
 import { showToast } from "@/utils/toast"
 import type { AgentArtifactSource } from "./artifact-source"
 import type { SessionArtifact } from "./model"
 
-export function SnapshotFilesTab(props: {
-  artifacts: Accessor<readonly SessionArtifact[]>
-  source: AgentArtifactSource
-  emptyDescription: string
-  ownerLabel?: (artifact: SessionArtifact) => string
-}) {
+export function SnapshotFilesTab(
+  props: {
+    artifacts: Accessor<readonly SessionArtifact[]>
+    emptyDescription: string
+    ownerLabel?: (artifact: SessionArtifact) => string
+    openFile?: { path: string }
+  } & (
+    | { source: AgentArtifactSource; preview?: never; download?: never }
+    | { source?: never; preview: (path: string) => JSX.Element; download: (path: string) => Promise<Blob> }
+  ),
+) {
   const [state, setState] = createStore({
     selectedPath: undefined as string | undefined,
     downloading: undefined as string | undefined,
   })
   const selected = createMemo(() => props.artifacts().find((artifact) => artifact.path === state.selectedPath))
+  createEffect(
+    on(
+      () => props.openFile,
+      (file) => {
+        if (file) setState("selectedPath", file.path)
+      },
+    ),
+  )
 
   const download = (artifact: SessionArtifact) => {
     setState("downloading", artifact.path)
-    void props.source
-      .download(artifact.path)
+    void (props.download ?? props.source!.download)(artifact.path)
       .then((blob) => downloadBlob(blob, artifact.filename))
       .catch((error: unknown) => {
         showToast({
@@ -112,7 +124,11 @@ export function SnapshotFilesTab(props: {
                 </button>
               </header>
               <div class="deeptrading-scrollbar min-h-0 flex-1 overflow-auto rounded-[8px] border border-[#e0e4eb] bg-white">
-                <SnapshotArtifactPreview path={artifact().path} source={props.source} />
+                {props.preview ? (
+                  props.preview(artifact().path)
+                ) : (
+                  <SnapshotArtifactPreview path={artifact().path} source={props.source!} />
+                )}
               </div>
             </div>
           )}
@@ -225,12 +241,7 @@ export function SnapshotArtifactPreview(props: { path: string; source: AgentArti
   }
   if (["html", "htm"].includes(extension() ?? "")) {
     return (
-      <iframe
-        title={props.path}
-        class="block size-full min-h-[480px] border-0"
-        src={url()}
-        sandbox="allow-scripts"
-      />
+      <iframe title={props.path} class="block size-full min-h-[480px] border-0" src={url()} sandbox="allow-scripts" />
     )
   }
   return <SnapshotReportEmpty title="该文件暂不支持在线预览" description="请下载后查看。" />

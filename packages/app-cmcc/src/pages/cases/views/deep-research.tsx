@@ -9,7 +9,6 @@ export default function DeepResearchCase(props: DedicatedCaseProps) {
     <DeepInsightSnapshotWorkbenchProvider snapshot={props.snapshot} artifactSource={props.artifactSource}>
       <DedicatedCaseLayout
         header={props.header}
-        persistKey="deepinsight-panels"
         label="深度研究"
         dagRows={DEEPINSIGHT_DAG_LEVELS.length}
         left={<DeepInsightSessionView />}

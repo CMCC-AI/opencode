@@ -13,6 +13,7 @@ import {
   on,
   onMount,
   untrack,
+  type JSX,
 } from "solid-js"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { createMediaQuery } from "@solid-primitives/media"
@@ -32,6 +33,7 @@ import { showToast } from "@/utils/toast"
 import { base64Encode, checksum } from "@opencode-ai/core/util/encode"
 import { useLocation, useNavigate, useSearchParams } from "@solidjs/router"
 import { NewSessionView, SessionHeader } from "@/components/session"
+import { CmccPageBrandBar } from "@/components/cmcc-page-brand-bar"
 import { useComments } from "@/context/comments"
 import { useDockApi } from "@/context/dockapi"
 import { useServerSync } from "@/context/server-sync"
@@ -45,7 +47,7 @@ import { useSettings } from "@/context/settings"
 import { useSync } from "@/context/sync"
 import { useTerminal } from "@/context/terminal"
 import { PromptInput } from "@/components/prompt-input"
-import { isGeneralConversation } from "./session/general-chat"
+import { canUseGeneralConversation, isGeneralConversation } from "./session/general-chat"
 import { cmccTeamChatAvatarUrl, cmccTeamExpertByAgent } from "@/utils/cmcc-experts"
 import { CMCC_DEEPLENS_PRODUCT, cmccHistoryProduct } from "@/utils/cmcc-history-product"
 import "./session/general-chat.css"
@@ -95,7 +97,8 @@ import { DeepInspectWorkbenchProvider } from "@/pages/session/deepinspect/workbe
 import { DeepTradingSessionView } from "@/pages/session/deeptrading/deeptrading-session-view"
 import { DeepTradingResultsPanel } from "@/pages/session/deeptrading/deeptrading-results-panel"
 import { shouldUseDeepTradingPage } from "@/pages/session/deeptrading/page-selection"
-import { DeepTradingSplitLayout } from "@/pages/session/deeptrading/split-layout"
+import { DesktopExpertWorkspace } from "@/pages/session/desktop-workspace"
+import { QuickExpertResultsPanel } from "@/pages/session/agent-workbench/quick-workspace"
 import { DeepTradingWorkbenchProvider } from "@/pages/session/deeptrading/workbench-context"
 import { shouldUseShoppersPage } from "@/pages/session/shoppers/page-selection"
 import { ShoppersWorkbenchProvider } from "@/pages/session/shoppers/workbench-context"
@@ -329,7 +332,7 @@ export default function Page() {
     if (!agent) return
     const team = cmccTeamExpertByAgent(agent)
     if (team && (team.quickAgent === agent || team.liteQuickAgent === agent)) {
-      return { agent, name: team.name, avatar: cmccTeamChatAvatarUrl(team) }
+      return { agent, team, name: team.name, avatar: cmccTeamChatAvatarUrl(team) }
     }
   })
   const deepTrading = createMemo(() => !quickChat() && shouldUseDeepTradingPage(info(), businessAgentType(), initialUserAgent()))
@@ -340,21 +343,42 @@ export default function Page() {
   const aiScience = createMemo(() => !quickChat() && shouldUseAiSciencePage(info(), businessAgentType(), initialUserAgent()))
   const deepInsight = createMemo(() => !quickChat() && shouldUseDeepInsightPage(info(), initialUserAgent()))
   const dedicatedAnalysis = createMemo(() => deepTrading() || deepInspect() || zhengqi() || shoppers() || deepGeo() || aiScience() || deepInsight() || mstock())
-  const contentPanelWidth = createMemo(() => (dedicatedAnalysis() ? "100%" : sessionPanelWidth()))
+  const desktopQuickExpert = createMemo(() => isDesktop() ? quickChat() : undefined)
+  const expertWorkspace = createMemo(() => dedicatedAnalysis() || !!desktopQuickExpert())
+  const contentPanelWidth = createMemo(() => (expertWorkspace() ? "100%" : sessionPanelWidth()))
   const isChildSession = createMemo(() => !!info()?.parentID)
   const deepLensHistory = createMemo(
     () =>
       !isChildSession() &&
       cmccHistoryProduct(businessAgentType(), info()?.agent, initialUserAgent()) === CMCC_DEEPLENS_PRODUCT,
   )
+  const generalConversationInput = () => ({
+    session: info(),
+    agentType: businessAgentType(),
+    initialAgent: initialUserAgent(),
+    dedicated: dedicatedAnalysis(),
+  })
   const generalChat = createMemo(() =>
-    !!quickChat() || (settings.general.newLayoutDesigns() && isGeneralConversation({
-      session: info(),
-      agentType: businessAgentType(),
-      initialAgent: initialUserAgent(),
-      dedicated: dedicatedAnalysis(),
-    })),
+    !!quickChat() || (newSessionDesign() && isGeneralConversation(generalConversationInput())),
   )
+  const classicWorkspace = createMemo(() =>
+    cmccLayout() && !!params.id && !expertWorkspace() && (generalChat() || deepLensHistory()),
+  )
+  const pendingClassicWorkspace = createMemo(() =>
+    cmccLayout() &&
+    !!params.id &&
+    !expertWorkspace() &&
+    !classicWorkspace() &&
+    (!dockapi.state.historyReady || (!info() && !!businessAgentType())) &&
+    canUseGeneralConversation(generalConversationInput()),
+  )
+  const classicWorkspaceLayout = () => classicWorkspace() || pendingClassicWorkspace()
+  const workspaceTitle = () => classicWorkspace() || !!desktopQuickExpert()
+  const [workspaceMounts, setWorkspaceMounts] = createStore<{ title?: HTMLElement; actions?: HTMLElement }>({})
+  createEffect(on(
+    () => classicWorkspace() ? sessionKey() : undefined,
+    (key) => { if (key) view().reviewPanel.close() },
+  ))
   const diffs = createMemo(() => (params.id ? list(sync().data.session_diff[params.id]) : []))
   const canReview = createMemo(() => !!sync().project)
   const reviewTab = createMemo(() => isDesktop())
@@ -479,7 +503,7 @@ export default function Page() {
   })
   const mobileChanges = createMemo(() => !isDesktop() && store.mobileTab === "changes")
   const wantsReview = createMemo(() =>
-    dedicatedAnalysis()
+    expertWorkspace()
       ? false
       : isDesktop()
         ? desktopFileTreeOpen() || (desktopReviewOpen() && activeTab() === "review")
@@ -1810,7 +1834,7 @@ export default function Page() {
             variant="dock"
             controls={inputController()}
             hideVariantControl={generalChat()}
-            expandComposerOnFocus={!generalChat()}
+            expandComposerOnFocus={!generalChat() && !(isDesktop() && expertWorkspace())}
             hideAgentControl={dedicatedAnalysis() || (isDesktop() && deepLensHistory())}
             selectedExpertAgent={quickChat()?.agent}
             ref={(el) => {
@@ -1836,6 +1860,63 @@ export default function Page() {
       />
     )
   }
+
+  const renderExpertWorkspace = (conversation: () => JSX.Element, results: () => JSX.Element) => (
+    <Show when={isDesktop()} fallback={conversation()}>
+      <DesktopExpertWorkspace
+        left={<><div class="min-h-0 flex-1 overflow-hidden">{conversation()}</div>{composerRegion()}</>}
+        right={results()}
+      />
+    </Show>
+  )
+
+  const renderTimeline = () => (
+    <MessageTimeline
+      generalChat={generalChat()}
+      showBrandLogo={isDesktop() && deepLensHistory()}
+      classicProgress={isDesktop() && generalChat()}
+      assistantIdentity={quickChat()}
+      actions={actions}
+      scroll={ui.scroll}
+      onResumeScroll={resumeScroll}
+      setScrollRef={setScrollRef}
+      onScheduleScrollState={scheduleScrollState}
+      onAutoScrollHandleScroll={autoScroll.handleScroll}
+      onMarkScrollGesture={markScrollGesture}
+      hasScrollGesture={hasScrollGesture}
+      onUserScroll={markUserScroll}
+      onHistoryScroll={onHistoryScroll}
+      onAutoScrollInteraction={autoScroll.handleInteraction}
+      keepScrollPosition={() => ui.keepTimelinePosition}
+      onKeepScrollPosition={() => setUi("keepTimelinePosition", true)}
+      shouldAnchorBottom={() =>
+        !ui.keepTimelinePosition &&
+        !location.hash && !store.messageId && !ui.pendingMessage && !autoScroll.userScrolled()
+      }
+      centered={centered() || workspaceTitle()}
+      titleMount={workspaceTitle() ? workspaceMounts.title : undefined}
+      actionsMount={classicWorkspace() ? workspaceMounts.actions : undefined}
+      setContentRef={(el) => {
+        content = el
+        autoScroll.contentRef(el)
+
+        const root = scroller
+        if (root) scheduleScrollState(root)
+      }}
+      userMessages={visibleUserMessages()}
+      setHistoryAnchor={(handlers) => {
+        captureHistoryAnchor = handlers.capture
+        restoreHistoryAnchor = handlers.restore
+      }}
+      anchor={anchor}
+      setRevealMessage={(fn) => {
+        revealMessage = fn
+      }}
+      setScrollToEnd={(fn) => {
+        scrollToEnd = fn
+      }}
+    />
+  )
 
   const mobileTabs = (compact = false, bottom = false) => (
     <Tabs value={store.mobileTab} class="h-auto">
@@ -1889,12 +1970,20 @@ export default function Page() {
       <AiScienceWorkbenchProvider sessionID={() => params.id} active={aiScience}>
       <div
         class="relative size-full overflow-hidden flex flex-col"
+        data-session-conversation-page
+        data-desktop-session={cmccLayout() && params.id ? "" : undefined}
         classList={{ "cmcc-general-chat": generalChat() }}
         data-cmcc-general-chat={generalChat() ? "true" : undefined}
       >
         {sessionSync() ?? ""}
         <SessionHeader />
-          <Show when={cmccLayout() && !dedicatedAnalysis()}>
+        <Switch>
+          <Match when={workspaceTitle()}>
+            <div data-workspace-title-host ref={(element) => setWorkspaceMounts("title", element)} />
+          </Match>
+          <Match when={isDesktop() && dedicatedAnalysis() && params.id}><CmccPageBrandBar /></Match>
+        </Switch>
+          <Show when={cmccLayout() && !expertWorkspace() && !classicWorkspaceLayout()}>
           <button
             type="button"
             class="absolute right-3 top-2 z-50 flex size-8 shrink-0 items-center justify-center rounded-[6px] text-v2-icon-icon-muted transition-[background-color,color] duration-150 hover:bg-v2-overlay-simple-overlay-hover hover:text-v2-icon-icon-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-v2-border-border-active data-[pressed]:bg-v2-overlay-simple-overlay-hover data-[pressed]:text-v2-icon-icon-base disabled:pointer-events-none disabled:opacity-35"
@@ -1918,7 +2007,10 @@ export default function Page() {
           </button>
         </Show>
         <div
-          class="flex-1 min-h-0 flex flex-col md:flex-row"
+          class="relative flex-1 min-h-0 flex flex-col md:flex-row"
+          data-session-body
+          data-classic-workspace-frame={classicWorkspaceLayout() ? "" : undefined}
+          data-workspace-pending={pendingClassicWorkspace() ? "" : undefined}
           classList={{
             "gap-2 p-2": settings.general.newLayoutDesigns() && !cmccLayout(),
           }}
@@ -1926,6 +2018,7 @@ export default function Page() {
           <Show when={!isDesktop() && !!params.id && !settings.general.newLayoutDesigns()}>{mobileTabs()}</Show>
 
           <div
+            data-session-main
             classList={{
               "@container relative shrink-0 flex flex-col min-h-0 h-full transition-[width]": true,
               "flex-1": cmccLayout(),
@@ -1945,7 +2038,7 @@ export default function Page() {
                 "rounded-[10px] overflow-hidden": settings.general.newLayoutDesigns() && !cmccLayout(),
                 "shadow-[var(--v2-elevation-raised)]":
                   settings.general.newLayoutDesigns() && !!params.id && !cmccLayout(),
-                  "border-r border-v2-border-border-base": cmccLayout() && !dedicatedAnalysis(),
+                "border-r border-v2-border-border-base": cmccLayout() && !expertWorkspace() && !classicWorkspaceLayout(),
               }}
             >
               <Show when={!isDesktop() && !!params.id && settings.general.newLayoutDesigns() && !mobileTabsBottom()}>
@@ -1999,161 +2092,51 @@ export default function Page() {
                       {(_id) => (
                           <Switch>
                             <Match when={deepTrading()}>
-                              <Show when={isDesktop()} fallback={<DeepTradingSessionView />}>
-                                <DeepTradingSplitLayout
-                                  left={
-                                    <>
-                                      <div class="min-h-0 flex-1 overflow-hidden">
-                                        <DeepTradingSessionView />
-                                      </div>
-                                      {composerRegion()}
-                                    </>
-                                  }
-                                  right={<DeepTradingResultsPanel />}
-                                />
-                              </Show>
+                              {renderExpertWorkspace(() => <DeepTradingSessionView />, () => <DeepTradingResultsPanel />)}
                             </Match>
                             <Match when={deepInsight()}>
-                              <Show when={isDesktop()} fallback={<DeepInsightSessionView />}>
-                                <DeepTradingSplitLayout persistKey="deepinsight-panels" label="深度研究"
-                                  left={<><div class="min-h-0 flex-1 overflow-hidden"><DeepInsightSessionView /></div>{composerRegion()}</>}
-                                  right={<DeepInsightResultsPanel />} />
-                              </Show>
+                              {renderExpertWorkspace(() => <DeepInsightSessionView />, () => <DeepInsightResultsPanel />)}
                             </Match>
                             <Match when={mstock()}>
-                              <Show when={isDesktop()} fallback={<MstockSessionView />}>
-                                <DeepTradingSplitLayout persistKey="mstock-panels" label="多股对比" left={<><div class="min-h-0 flex-1 overflow-hidden"><MstockSessionView /></div>{composerRegion()}</>} right={<MstockResultsPanel />} />
-                              </Show>
+                              {renderExpertWorkspace(() => <MstockSessionView />, () => <MstockResultsPanel />)}
                             </Match>
                             <Match when={deepInspect()}>
-                              <Show when={isDesktop()} fallback={<DeepInspectSessionView />}>
-                                <DeepTradingSplitLayout
-                                  persistKey="deepinspect-panels"
-                                  label="DeepInspect"
-                                  left={
-                                    <>
-                                      <div class="min-h-0 flex-1 overflow-hidden">
-                                        <DeepInspectSessionView />
-                                      </div>
-                                      {composerRegion()}
-                                    </>
-                                  }
-                                  right={<DeepInspectResultsPanel />}
-                                />
-                              </Show>
+                              {renderExpertWorkspace(() => <DeepInspectSessionView />, () => <DeepInspectResultsPanel />)}
                             </Match>
                             <Match when={zhengqi()}>
-                              <Show when={isDesktop()} fallback={<ZhengqiSessionView />}>
-                                <DeepTradingSplitLayout
-                                  persistKey="zhengqi-panels"
-                                  label="DeepEngage"
-                                  left={
-                                    <>
-                                      <div class="min-h-0 flex-1 overflow-hidden">
-                                        <ZhengqiSessionView />
-                                      </div>
-                                      {composerRegion()}
-                                    </>
-                                  }
-                                  right={<ZhengqiResultsPanel />}
-                                />
-                              </Show>
+                              {renderExpertWorkspace(() => <ZhengqiSessionView />, () => <ZhengqiResultsPanel />)}
                             </Match>
                             <Match when={shoppers()}>
-                              <Show when={isDesktop()} fallback={<ShoppersSessionView />}>
-                                <DeepTradingSplitLayout
-                                  persistKey="shoppers-pro-panels"
-                                  label="好买手"
-                                  left={
-                                    <>
-                                      <div class="min-h-0 flex-1 overflow-hidden">
-                                        <ShoppersSessionView />
-                                      </div>
-                                      {composerRegion()}
-                                    </>
-                                  }
-                                  right={<ShoppersResultsPanel />}
-                                />
-                              </Show>
+                              {renderExpertWorkspace(() => <ShoppersSessionView />, () => <ShoppersResultsPanel />)}
                             </Match>
                             <Match when={deepGeo()}>
-                              <Show when={isDesktop()} fallback={<DeepGeoSessionView />}>
-                                <DeepTradingSplitLayout
-                                  persistKey="deepgeo-panels"
-                                  label="AI+位置"
-                                  left={
-                                    <>
-                                      <div class="min-h-0 flex-1 overflow-hidden">
-                                        <DeepGeoSessionView />
-                                      </div>
-                                      {composerRegion()}
-                                    </>
-                                  }
-                                  right={<DeepGeoResultsPanel />}
-                                />
-                              </Show>
+                              {renderExpertWorkspace(() => <DeepGeoSessionView />, () => <DeepGeoResultsPanel />)}
                             </Match>
                             <Match when={aiScience()}>
-                              <Show when={isDesktop()} fallback={<AiScienceSessionView />}>
-                                <DeepTradingSplitLayout
-                                  persistKey="ai-for-science-panels"
-                                  label="AI for Science"
+                              {renderExpertWorkspace(() => <AiScienceSessionView />, () => <AiScienceResultsPanel />)}
+                            </Match>
+                            <Match when={desktopQuickExpert()}>
+                              {(quick) => (
+                                <DesktopExpertWorkspace
                                   left={
                                     <>
-                                      <div class="min-h-0 flex-1 overflow-hidden">
-                                        <AiScienceSessionView />
-                                      </div>
+                                      <div class="min-h-0 flex-1 overflow-hidden">{renderTimeline()}</div>
                                       {composerRegion()}
                                     </>
                                   }
-                                  right={<AiScienceResultsPanel />}
+                                  right={
+                                    <QuickExpertResultsPanel
+                                      team={quick().team}
+                                      session={info()}
+                                      status={sync().data.session_status[params.id!]}
+                                      messages={messages()}
+                                      parts={sync().data.part}
+                                    />
+                                  }
                                 />
-                              </Show>
+                              )}
                             </Match>
-                            <Match when={true}>
-                            <MessageTimeline
-                              generalChat={generalChat()}
-                              classicProgress={isDesktop() && generalChat()}
-                              assistantIdentity={quickChat()}
-                              actions={actions}
-                              scroll={ui.scroll}
-                              onResumeScroll={resumeScroll}
-                              setScrollRef={setScrollRef}
-                              onScheduleScrollState={scheduleScrollState}
-                              onAutoScrollHandleScroll={autoScroll.handleScroll}
-                              onMarkScrollGesture={markScrollGesture}
-                              hasScrollGesture={hasScrollGesture}
-                              onUserScroll={markUserScroll}
-                              onHistoryScroll={onHistoryScroll}
-                              onAutoScrollInteraction={autoScroll.handleInteraction}
-                              keepScrollPosition={() => ui.keepTimelinePosition}
-                              onKeepScrollPosition={() => setUi("keepTimelinePosition", true)}
-                              shouldAnchorBottom={() =>
-                                !ui.keepTimelinePosition &&
-                                !location.hash && !store.messageId && !ui.pendingMessage && !autoScroll.userScrolled()
-                              }
-                              centered={centered()}
-                              setContentRef={(el) => {
-                                content = el
-                                autoScroll.contentRef(el)
-
-                                const root = scroller
-                                if (root) scheduleScrollState(root)
-                              }}
-                              userMessages={visibleUserMessages()}
-                              setHistoryAnchor={(handlers) => {
-                                captureHistoryAnchor = handlers.capture
-                                restoreHistoryAnchor = handlers.restore
-                              }}
-                              anchor={anchor}
-                              setRevealMessage={(fn) => {
-                                revealMessage = fn
-                              }}
-                              setScrollToEnd={(fn) => {
-                                scrollToEnd = fn
-                              }}
-                            />
-                            </Match>
+                            <Match when={true}>{renderTimeline()}</Match>
                           </Switch>
                       )}
                     </Show>
@@ -2166,7 +2149,7 @@ export default function Page() {
 
               <Show
                   when={
-                    (params.id || !newSessionDesign()) && !mobileChanges() && (!dedicatedAnalysis() || !isDesktop())
+                    (params.id || !newSessionDesign()) && !mobileChanges() && (!expertWorkspace() || !isDesktop())
                   }
               >
                 {(_) => composerRegion()}
@@ -2174,7 +2157,7 @@ export default function Page() {
               <Show when={!!params.id && mobileTabsBottom()}>{mobileTabs(true, true)}</Show>
             </div>
 
-              <Show when={desktopReviewOpen() && !cmccLayout() && !dedicatedAnalysis()}>
+              <Show when={desktopReviewOpen() && !cmccLayout() && !expertWorkspace()}>
               <div onPointerDown={() => size.start()}>
                 <ResizeHandle
                   classList={{
@@ -2193,7 +2176,7 @@ export default function Page() {
             </Show>
           </div>
 
-            <Show when={cmccLayout() && !dedicatedAnalysis()}>
+            <Show when={cmccLayout() && !expertWorkspace() && !classicWorkspaceLayout()}>
             <div
               role="separator"
               aria-orientation="vertical"
@@ -2202,9 +2185,9 @@ export default function Page() {
             />
           </Show>
 
-            <Show when={!dedicatedAnalysis()}>
+            <Show when={!expertWorkspace() && !pendingClassicWorkspace()}>
             <SessionSidePanel
-              generalChat={generalChat()}
+              generalChat={generalChat() || classicWorkspace() && deepLensHistory()}
               canReview={canReview}
               diffs={reviewDiffs}
               diffsReady={reviewReady}
@@ -2219,6 +2202,8 @@ export default function Page() {
               open={cmccLayout() ? cmccRightOpen : undefined}
               width={cmccLayout() ? cmccRightWidth : undefined}
               plain={cmccLayout()}
+              desktopWorkspace={classicWorkspace()}
+              workspaceActionsRef={(element) => setWorkspaceMounts("actions", element)}
             />
           </Show>
         </div>

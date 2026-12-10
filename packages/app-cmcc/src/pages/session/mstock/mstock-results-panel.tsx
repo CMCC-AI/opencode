@@ -1,5 +1,6 @@
 import { WorkbenchReplayToolbar } from "../agent-workbench/replay-toolbar"
-import { For, Match, Show, Switch, createEffect } from "solid-js"
+import { Match, Show, Switch, createEffect } from "solid-js"
+import { ExpertResultsContent, ExpertResultsNavigation, type ExpertWorkspaceTab } from "../desktop-workspace"
 import { createStore } from "solid-js/store"
 import { showToast } from "@/utils/toast"
 import type { DeepTradingReplayStage } from "../deeptrading/replay"
@@ -7,14 +8,7 @@ import { MstockFilesTab, MstockTextReportTab, MstockVisualReportTab } from "./re
 import { MstockTeamTab } from "./team-tab"
 import { useMstockWorkbench } from "./workbench-context"
 
-type MstockTab = "team" | "files" | "text" | "visual"
-
-const TABS: Array<{ id: MstockTab; label: string }> = [
-  { id: "team", label: "分析团队" },
-  { id: "files", label: "文件" },
-  { id: "text", label: "文字报告" },
-  { id: "visual", label: "可视化报告" },
-]
+type MstockTab = ExpertWorkspaceTab
 
 export function MstockResultsPanel() {
   const context = useMstockWorkbench()
@@ -66,48 +60,34 @@ export function MstockResultsPanel() {
 
   return (
     <div class="workbench-results @container relative flex size-full min-w-0 flex-col">
-      <nav
-        class="flex h-12 shrink-0 items-end gap-1 border-b border-[#dfe3ea] bg-white px-3"
-        aria-label="多股对比报告页签"
-      >
-        <For each={TABS}>
-          {(tab) => (
-            <button
-              type="button"
-              data-selected={state.active === tab.id ? "" : undefined}
-              class="relative h-11 min-w-0 flex-1 px-1 text-[12px] leading-4 text-[#7b8392] hover:text-[#384050] data-[selected]:font-medium data-[selected]:text-[#345897] after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:bg-transparent data-[selected]:after:bg-[#5271b7]"
-              onClick={() => selectTab(tab.id)}
-            >
-              <span class="block truncate">{tab.label}</span>
-            </button>
-          )}
-        </For>
-      </nav>
-      <div class="min-h-0 flex-1 overflow-hidden">
-        <Switch>
-          <Match when={state.active === "team"}>
-            <div class="size-full overflow-hidden">
-              <MstockTeamTab />
-            </div>
-          </Match>
-          <Match when={state.active === "files"}>
-            <MstockFilesTab />
-          </Match>
-          <Match when={state.active === "text"}>
-            <MstockTextReportTab />
-          </Match>
-          <Match when={state.active === "visual"}>
-            <MstockVisualReportTab />
-          </Match>
-        </Switch>
-      </div>
-      <Show when={showReplayBar()}>
-        <WorkbenchReplayToolbar
-          preparing={context.replay.isPreparing()}
-          playing={context.replay.isReplaying()}
-          onReplay={toggleReplay}
-        />
-      </Show>
+      <ExpertResultsNavigation label="多股对比报告页签" active={state.active} select={selectTab} />
+      <ExpertResultsContent>
+        <div class="min-h-0 flex-1 overflow-hidden">
+          <Switch>
+            <Match when={state.active === "team"}>
+              <div class="size-full overflow-hidden">
+                <MstockTeamTab />
+              </div>
+            </Match>
+            <Match when={state.active === "files"}>
+              <MstockFilesTab />
+            </Match>
+            <Match when={state.active === "text"}>
+              <MstockTextReportTab />
+            </Match>
+            <Match when={state.active === "visual"}>
+              <MstockVisualReportTab />
+            </Match>
+          </Switch>
+        </div>
+        <Show when={showReplayBar()}>
+          <WorkbenchReplayToolbar
+            preparing={context.replay.isPreparing()}
+            playing={context.replay.isReplaying()}
+            onReplay={toggleReplay}
+          />
+        </Show>
+      </ExpertResultsContent>
     </div>
   )
 }

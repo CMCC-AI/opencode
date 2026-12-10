@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test"
 import { setupGeneralChat } from "./general-chat.fixture"
-import { homeTeam } from "./home-fixture"
+import { homeDirectory, homeTeam } from "./home-fixture"
 import { checkBurst, observeReplyPaints, replyBurst } from "./reply-pacing.fixture"
+import { expectWorkspaceDrag } from "../utils/workspace-resize"
 
 test.use({ locale: "zh-CN" })
 const baseline = process.env.CMCC_CHAT_BASELINE === "1"
@@ -50,24 +51,33 @@ for (const width of [1440, 390]) {
     const header = page.locator("[data-session-title]")
     const logo = header.getByAltText("移动智能 MobileAI", { exact: true })
     const title = header.locator('[data-slot="session-title-child"]')
-    const more = header.getByRole("button", { name: "更多选项" })
-    await expect(header).toHaveCSS("height", "48px")
-    const background = await scroll.evaluate((el) => getComputedStyle(el.closest(".bg-v2-background-bg-base")!).backgroundColor)
-    await expect(header).toHaveCSS("background-color", background)
+    const desktop = width >= 768
+    const workspace = page.locator('[data-session-workspace="classic"]')
+    const more = (desktop ? workspace : header).getByRole("button", { name: "更多选项" })
+    if (desktop) {
+      await expect(page.locator("[data-workspace-title-host]")).toHaveCSS("height", "56px")
+      await expect(header.getByRole("button", { name: "更多选项" })).toHaveCount(0)
+      const row = page.locator("[data-workspace-conversation-row]").first()
+      await expect(row).toHaveCSS("width", "800px")
+      await expect(page.locator('[data-component="session-prompt-dock"]')).toHaveCSS("width", "800px")
+      const body = (await row.boundingBox())!
+      expect(body.x + body.width).toBeLessThan((await workspace.boundingBox())!.x)
+    } else {
+      await expect(header).toHaveCSS("height", "48px")
+      await expect(more).toHaveCSS("background-color", "rgb(237, 244, 255)")
+      await expect(more).toHaveCSS("color", "rgb(53, 102, 163)")
+    }
     await expect.poll(() => logo.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
     await expect(title).toHaveText(`${titlePrefix}...`)
     await expect(title).toHaveAttribute("title", data.session.title)
     await expect(title).toHaveCSS("font-weight", "600")
-    await expect(more).toHaveCSS("background-color", "rgb(237, 244, 255)")
-    await expect(more).toHaveCSS("color", "rgb(53, 102, 163)")
     const bounds = await header.evaluate((el) => {
       const logo = el.querySelector("img")!.getBoundingClientRect()
       const title = el.querySelector('[data-slot="session-title-child"]')!.getBoundingClientRect()
-      const more = el.querySelector("button")!.getBoundingClientRect()
-      return { logo: logo.right, titleLeft: title.left, titleRight: title.right, more: more.left }
+      return { logo: logo.right, titleLeft: title.left, titleRight: title.right }
     })
     expect(bounds.logo).toBeLessThan(bounds.titleLeft)
-    expect(bounds.titleRight).toBeLessThan(bounds.more)
+    if (!desktop) expect(bounds.titleRight).toBeLessThan((await more.boundingBox())!.x)
     await more.click()
     await expect(page.getByRole("menuitem", { name: "重命名", exact: true })).toBeVisible()
     await page.keyboard.press("Escape")
@@ -385,9 +395,230 @@ test("a linked message lands below the compact header and a 12-character title s
   await expect(header.getByRole("heading")).toHaveText(titlePrefix)
   await expect.poll(() => header.evaluate((el, id) => {
     const message = document.getElementById(id)?.getBoundingClientRect()
-    const viewport = el.closest(".scroll-view__viewport")?.getBoundingClientRect()
+    const viewport = (el.closest(".scroll-view__viewport") ?? document.getElementById(id)?.closest(".scroll-view__viewport"))?.getBoundingClientRect()
     return !!message && !!viewport && message.top >= el.getBoundingClientRect().bottom && message.bottom <= viewport.bottom
   }, target)).toBe(true)
+})
+
+test("classic workspace stays under the title and keeps the existing menu in both states", async ({ page, baseURL }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const data = await setupGeneralChat(page, { agentType: "lingxi", turns: 1 })
+  await page.goto(data.href(baseURL!))
+  const title = page.locator("[data-workspace-title-host]")
+  const panel = page.locator('[data-session-workspace="classic"]')
+  const more = panel.locator("[data-workspace-actions]").getByRole("button", { name: "更多选项" })
+  const editor = page.locator('[data-component="prompt-input"]')
+  const plan = panel.locator('[data-workspace-tab="plan"]')
+  const selected = panel.locator("[data-workspace-tab][data-selected]")
+  await expect(panel).toHaveAttribute("data-collapsed", "")
+  await expect(selected).toHaveCount(0)
+  await expect(plan).toHaveAttribute("aria-pressed", "false")
+  await expect(panel.getByRole("separator", { name: "调整工作区宽度" })).toHaveCount(0)
+  await expect(more).toBeVisible()
+  const original = await more.elementHandle()
+  await editor.fill("保留未发送的内容")
+  const belowTitle = async () => {
+    const header = await title.boundingBox()
+    const workspace = await panel.boundingBox()
+    return !!(header && workspace && workspace.y >= header.y + header.height && header.x + header.width > workspace.x)
+  }
+  await expect.poll(belowTitle).toBe(true)
+  await more.click()
+  await page.getByRole("menuitem", { name: "重命名", exact: true }).click()
+  const titleEditor = title.locator("input")
+  await expect(titleEditor).toBeFocused()
+  await titleEditor.press("Escape")
+  await page.screenshot({ path: info.outputPath("classic-title-collapsed.png") })
+  await plan.click()
+  await expect(selected).toHaveAttribute("data-workspace-tab", "plan")
+  await expect(plan).toHaveAttribute("aria-pressed", "true")
+  await expect.poll(belowTitle).toBe(true)
+  expect(await original!.evaluate((element) => element.isConnected)).toBe(true)
+  await more.click()
+  await page.getByRole("menuitem", { name: /^分享/ }).click()
+  await expect(page.getByText("发布到网页", { exact: true })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.getByText("发布到网页", { exact: true })).not.toBeVisible()
+  const resized = await expectWorkspaceDrag(page, panel)
+  await panel.getByRole("button", { name: "收起工作区" }).click()
+  await expect(panel).toHaveAttribute("data-collapsed", "")
+  await expect(selected).toHaveCount(0)
+  await expect(plan).toBeFocused()
+  await plan.click()
+  await expect.poll(() => panel.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(resized)
+  await expect(editor).toHaveText("保留未发送的内容")
+  await page.screenshot({ path: info.outputPath("classic-title-expanded.png") })
+  expect(data.errors).toEqual([])
+})
+
+test("switching classic history never duplicates the title or workspace menu", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1634, height: 987 })
+  const data = await setupGeneralChat(page, { agentType: "lingxi", turns: 1 })
+  const second = { ...data.session, id: "ses_other_classic_chat", title: "另一条灵犀对话" }
+  await page.route("**/api/dockapi/sessions", (route) =>
+    route.fulfill({
+      json: {
+        code: 200,
+        data: [data.session, second].map((session) => ({
+          id: session.id,
+          agentType: "lingxi",
+          title: session.title,
+          query: session.title,
+          directoryPath: session.directory,
+          openCodeSessionId: session.id,
+          openCodeSession: session,
+          openCodeStatus: { type: "idle" },
+          createdAt: "2026-09-22T00:00:00Z",
+          updatedAt: "2026-09-22T00:00:00Z",
+        })),
+      },
+    }),
+  )
+  await page.route(`**/session/${second.id}`, (route) => route.fulfill({ json: second }))
+  await page.route(`**/session/${second.id}/message*`, (route) => route.fulfill({ json: [] }))
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      const titles = document.querySelectorAll("[data-session-title]").length
+      const menus = document.querySelectorAll("[data-workspace-actions] button").length
+      if (titles > 1 || menus > 1) document.documentElement.dataset.duplicateWorkspace = `${titles} titles, ${menus} menus`
+    }).observe(document, { childList: true, subtree: true })
+  })
+  const firstURL = data.href(baseURL!)
+  const title = page.locator("[data-workspace-title-host] [data-session-title]")
+  await page.goto(firstURL)
+  await expect(title).toHaveCount(1)
+  for (let i = 0; i < 8; i++) {
+    for (const href of [firstURL.replace(data.session.id, second.id), firstURL]) {
+      await page.evaluate((path) => {
+        const a = document.createElement("a")
+        a.href = path
+        document.body.append(a)
+        a.click()
+        a.remove()
+      }, href)
+      await page.waitForURL(`**${href}`)
+      await title.first().waitFor()
+    }
+  }
+  await expect(title).toHaveCount(1)
+  await expect(page.locator("[data-workspace-actions] button")).toHaveCount(1)
+  expect(await page.locator("html").getAttribute("data-duplicate-workspace")).toBeNull()
+  expect(data.errors).toEqual([])
+})
+
+test("first opening classic history after research keeps one header and its conversation layout", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1634, height: 987 })
+  const data = await setupGeneralChat(page, { agentType: "deepinsight", turns: 2 })
+  const research = {
+    ...data.session,
+    id: "ses_research_before_classic_history",
+    agent: "deepinsight/deepinsight-team-lead",
+    title: "深度研究历史布局对照",
+  }
+  await page.route("**/api/dockapi/sessions", (route) => route.fulfill({
+    json: {
+      code: 200,
+      data: [research, data.session].map((session) => ({
+        id: session.id,
+        agentType: "deepinsight",
+        title: session.title,
+        query: session.title,
+        directoryPath: session.directory,
+        openCodeSessionId: session.id,
+        openCodeSession: session,
+        openCodeStatus: { type: "idle" },
+        createdAt: "2026-09-22T00:00:00Z",
+        updatedAt: "2026-09-22T00:00:00Z",
+      })),
+    },
+  }))
+  await page.route(`**/session/${research.id}*`, (route) => {
+    if (route.request().isNavigationRequest() || new URL(route.request().url()).pathname !== `/session/${research.id}`)
+      return route.fallback()
+    return route.fulfill({ json: research })
+  })
+  await page.route(`**/session/${research.id}/message*`, (route) => route.fulfill({ json: [] }))
+  await page.goto(data.href(baseURL!).replace(data.session.id, research.id))
+  const root = page.locator("[data-session-conversation-page]")
+  await expect(root.locator(".cmcc-page-brandbar")).toBeVisible()
+  const sidebar = page.locator('aside[aria-label="CMCC conversations"]')
+  await sidebar.getByText(data.session.title, { exact: true }).first().click()
+  await expect(root.locator('[data-session-workspace="classic"]')).toHaveAttribute("data-collapsed", "")
+  await expect(root.getByAltText("移动智能 MobileAI", { exact: true })).toHaveCount(1)
+  await sidebar.getByRole("button", { name: "隐藏左栏", exact: true }).click()
+  const row = root.locator('[data-timeline-row="UserMessage"]').first()
+  const bubble = row.locator('[data-slot="user-message-text"]')
+  await expect(row).toBeVisible()
+
+  // Recreate the stale page markers observed while the classic panel and messages are already mounted.
+  await root.evaluate((element) => {
+    element.classList.remove("cmcc-general-chat")
+    element.removeAttribute("data-cmcc-general-chat")
+    const frame = element.querySelector("[data-classic-workspace-frame]")
+    frame?.removeAttribute("data-classic-workspace-frame")
+    frame?.querySelector("[data-classic-workspace-conversation]")?.removeAttribute("data-classic-workspace-conversation")
+  })
+  await expect(row).toHaveCSS("width", "800px")
+  await expect(root.locator('[data-component="session-prompt-dock"]')).toHaveCSS("width", "800px")
+  await expect(bubble).toHaveCSS("background-color", "rgb(68, 117, 207)")
+  expect(data.errors).toEqual([])
+})
+
+for (const [agentType, width] of [["lingxi", 1634], ["lingxi", 1440], ["lingxi", 1024], ["deepinsight", 1634]] as const) {
+  test(`general history geometry is stable while classifying and reopening ${agentType} at ${width}`, async ({
+    page, baseURL,
+  }) => {
+    await page.setViewportSize({ width, height: 987 })
+    const data = await setupGeneralChat(page, { agentType, turns: 1 })
+    const classification = Promise.withResolvers<void>()
+    await page.route("**/api/dockapi/sessions", async (route) => {
+      await classification.promise
+      await route.fallback()
+    })
+    const userRow = '[data-timeline-row="UserMessage"]'
+    const dock = '[data-component="session-prompt-dock"]'
+    const composer = '[data-component="session-composer"]'
+    const geometry = () => page.evaluate((selectors) => selectors.map((selector) => {
+      const candidate = document.querySelector(selector)
+      if (!candidate) return null
+      const { x, width } = candidate.getBoundingClientRect()
+      return { x: Math.round(x), width: Math.round(width) }
+    }), [userRow, dock, composer])
+    const panel = page.locator('[data-session-workspace="classic"]')
+    const url = data.href(baseURL!)
+    let pending: Awaited<ReturnType<typeof geometry>>
+    try {
+      await page.goto(url)
+      await expect(page.locator(composer)).toBeVisible()
+      await expect(page.locator(userRow)).toBeVisible()
+      await expect(panel).toHaveCount(0)
+      pending = await geometry()
+    } finally {
+      classification.resolve()
+    }
+    await expect(panel).toHaveAttribute("data-collapsed", "")
+    await expect.poll(geometry).toEqual(pending)
+    if (width >= 1440) await expect(page.locator(dock)).toHaveCSS("width", "800px")
+    expect(pending[0]).toEqual(pending[1])
+
+    const sidebar = page.locator('aside[aria-label="CMCC conversations"]')
+    await sidebar.locator("nav").getByRole("button", { name: "新对话", exact: true }).click()
+    await page.waitForURL(/\/new-session/)
+    await sidebar.getByText(data.session.title, { exact: true }).first().click()
+    await page.waitForURL(`**${url}`)
+    await expect(panel).toHaveAttribute("data-collapsed", "")
+    await expect.poll(geometry).toEqual(pending)
+    expect(data.errors).toEqual([])
+  })
+}
+
+test("an unbound desktop session does not keep the provisional classic layout", async ({ page, baseURL }) => {
+  const data = await setupGeneralChat(page, { turns: 1 })
+  await page.route("**/api/dockapi/sessions", (route) => route.fulfill({ json: { code: 200, data: [] } }))
+  await page.goto(data.href(baseURL!))
+  await expect(page.getByRole("button", { name: "展开右栏", exact: true })).toBeVisible()
+  await expect(page.locator("[data-workspace-pending], [data-classic-workspace-frame]")).toHaveCount(0)
+  expect(data.errors).toEqual([])
 })
 
 test("tool records retain details and the right panel stays usable", async ({ page, baseURL }, info) => {
@@ -400,9 +631,10 @@ test("tool records retain details and the right panel stays usable", async ({ pa
   if (await trigger.getAttribute("aria-expanded") !== "true") await trigger.click()
   await expect(tool.locator('[data-slot="bash-pre"]')).toContainText("检查完成")
   await expect(tool.locator('.tool-collapsible')).toHaveCSS("border-radius", "8px")
-  const toggle = page.getByRole("button", { name: "展开右栏" })
-  if (await toggle.isVisible()) await toggle.click()
-  await expect(page.getByRole("button", { name: "隐藏右栏" })).toBeVisible()
+  const workspace = page.locator('[data-session-workspace="classic"]')
+  await expect(workspace).toHaveAttribute("data-collapsed", "")
+  await workspace.getByRole("button", { name: "计划", exact: true }).click()
+  await expect(workspace.getByRole("button", { name: "收起工作区" })).toBeVisible()
   await page.screenshot({ path: info.outputPath("tools-and-panels.png") })
   expect(data.errors).toEqual([])
 })
@@ -626,7 +858,7 @@ for (const [agentType, agent, name] of [
   ["deepgeo", "deepgeo/deepgeo-quick", "DeepGeo 位置决策专家团"],
   ["ai-for-science-team", "ai-for-science-team/ai-for-science-team-quick", "AI for Science 科研专家团"],
 ] as const) {
-  test(`desktop classic layout keeps ${agent} for follow-up`, async ({ page, baseURL }) => {
+  test(`desktop quick workbench keeps ${agent} for follow-up`, async ({ page, baseURL }) => {
     const data = await setupGeneralChat(page, { agentType, agent, turns: 1 })
     let expectedAvatar: string | RegExp = new RegExp(`/${agentType}(?:-[\\w-]+)?\\.png$`)
     if (agentType !== "ai-for-science-team") {
@@ -642,13 +874,163 @@ for (const [agentType, agent, name] of [
     })
     await page.goto(data.href(baseURL!))
     await expect(page.locator('[data-cmcc-general-chat="true"]')).toHaveCount(1)
+    const workspace = page.locator('[data-session-workspace="expert"]')
+    await expect(workspace).toHaveAttribute("data-collapsed", "")
+    await expect(page.locator("[data-workbench-agent-strip]")).toHaveCount(0)
+    const composer = page.locator('[data-component="session-composer"]')
+    const editor = composer.getByRole("textbox")
+    await expect(composer).not.toHaveAttribute("data-expanded", "")
+    await expect(composer).toHaveCSS("height", "50px")
+    await expect(composer.locator('[data-action="prompt-model"]')).toBeVisible()
+    await workspace.getByRole("button", { name: "分析团队", exact: true }).click()
+    const quickDag = workspace.locator("[data-quick-expert-dag]")
+    const layeredSizes: Partial<Record<string, string>> = {
+      deepinsight: "146px",
+      deeptrading: "140px",
+      deepinspect: "146px",
+      "ai-for-science-team": "154px",
+    }
+    const layeredSize = layeredSizes[agentType]
+    if (layeredSize) {
+      const dag = quickDag.locator("[data-layered-agent-dag]")
+      const first = dag.locator("[data-dag-node]").first()
+      await expect(first).toHaveCSS("max-width", layeredSize)
+      await expect(first).toHaveCSS("flex-direction", "row")
+      await expect(first).toHaveClass(/\brounded-full\b/)
+      const activePaths = dag.locator('g[stroke="#4f7df3"] path')
+      await expect(activePaths.first()).toHaveAttribute("d", /^M /)
+      await expect(dag.locator('g[stroke="#c5ccd8"] path')).toHaveCount(await activePaths.count())
+    } else {
+      const dag = quickDag.locator("[data-serial-dag]")
+      await expect(dag).toHaveAttribute("data-static", "")
+      await expect(dag.locator("[data-agent-id]").first()).toBeVisible()
+      await expect(dag.locator("path[data-edge]").first()).toHaveAttribute("stroke", "#4f7df3")
+    }
+    await expect(quickDag.locator("button, [data-status]")).toHaveCount(0)
+    await expect(workspace.getByRole("button", { name: "看回放" })).toHaveCount(0)
     const avatar = page.getByAltText(name, { exact: true })
     await expect.poll(() => avatar.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
     await expect(avatar).toHaveAttribute("src", expectedAvatar)
     await expect(page.getByAltText("灵犀", { exact: true })).toHaveCount(0)
-    await page.locator('[data-component="prompt-input"]').fill("继续分析")
-    await page.locator('[data-action="prompt-submit"]').click()
+    await editor.click()
+    await expect(composer).toHaveAttribute("data-expanded", "")
+    await expect(composer).toHaveCSS("height", "118px")
+    await editor.fill("继续分析")
+    await composer.locator('[data-action="prompt-submit"]').click()
     await expect.poll(() => submitted).toBe(agent)
     expect(data.errors).toEqual([])
   })
 }
+
+test("quick expert conversation uses the same message styles as classic chat", async ({ page, context, baseURL }, info) => {
+  const viewport = { width: 1440, height: 900 }
+  const readStyles = (target: typeof page) =>
+    target.locator('[data-cmcc-general-chat="true"]').evaluate((root) => {
+      const read = (selector: string, properties: string[]) => {
+        const element = root.querySelector(selector)
+        if (!element) return null
+        const style = getComputedStyle(element)
+        return properties.map((property) => style.getPropertyValue(property))
+      }
+      return {
+        bubble: read('[data-slot="user-message-text"]', ["background-color", "color", "font-size", "border-radius", "padding"]),
+        userAvatar: read('[data-speaker="user"] .cmcc-chat-avatar', ["display", "position", "grid-column-start"]),
+        assistantAvatar: read('[data-speaker="assistant"] .cmcc-chat-avatar', ["display", "position", "width"]),
+        assistantBody: read('[data-speaker="assistant"] .cmcc-chat-message-body', ["grid-column-start", "grid-column-end"]),
+        speaker: read(".cmcc-chat-speaker", ["color", "font-size", "font-weight", "border-bottom-width", "padding"]),
+      }
+    })
+
+  const classic = await context.newPage()
+  await classic.setViewportSize(viewport)
+  const reference = await setupGeneralChat(classic, { agentType: "lingxi", turns: 1 })
+  await classic.goto(reference.href(baseURL!))
+  await expect(classic.getByAltText("用户", { exact: true })).toBeVisible()
+  await expect(classic.getByAltText("灵犀", { exact: true })).toBeVisible()
+  const expected = await readStyles(classic)
+  await classic.close()
+
+  await page.setViewportSize(viewport)
+  const data = await setupGeneralChat(page, { agentType: "deeptrading", agent: "deeptrading/deeptrading-quick", turns: 1 })
+  await page.goto(data.href(baseURL!))
+  const workspace = page.locator('[data-session-workspace="expert"]')
+  await expect(workspace).toHaveAttribute("data-collapsed", "")
+  await expect.poll(() => readStyles(page)).toEqual(expected)
+  await expect(page.getByAltText("DeepTrading 财经分析专家团", { exact: true })).toBeVisible()
+  await workspace.getByRole("button", { name: "分析团队", exact: true }).click()
+  await expect(workspace.locator("[data-quick-expert-dag]")).toBeVisible()
+  await expect.poll(() => readStyles(page)).toEqual(expected)
+  await page.locator('.cmcc-chat-message[data-speaker="user"]').first().scrollIntoViewIfNeeded()
+  await page.screenshot({ path: info.outputPath("quick-classic-chat-styles.png") })
+  expect(data.errors).toEqual([])
+})
+
+test("DeepLens stays on the classic workspace with the original four tabs", async ({ page, baseURL }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const data = await setupGeneralChat(page, { agentType: "deeplens", agent: "deeplens/deeplens-quick", turns: 1 })
+  await page.goto(data.href(baseURL!))
+  const header = page.locator("[data-workspace-title-host]")
+  const logo = header.getByRole("img", { name: "移动智能 MobileAI" })
+  await expect(logo).toHaveAttribute("src", "/brand/mobileai-horizontal.svg")
+  await expect.poll(() => logo.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0)
+  await expect(header.getByRole("heading", { name: data.session.title })).toBeVisible()
+  const workspace = page.locator('[data-session-workspace="classic"]')
+  await expect(workspace).toHaveAttribute("data-collapsed", "")
+  await expect(workspace.locator("[data-workspace-tab]")).toHaveText(["计划", "产出", "浏览器", "审查"])
+  await workspace.getByRole("button", { name: "浏览器", exact: true }).click()
+  await expect(workspace.getByRole("textbox", { name: "URL" })).toBeVisible()
+  await workspace.getByRole("button", { name: "收起工作区" }).click()
+  await expect(workspace).toHaveAttribute("data-collapsed", "")
+  await page.reload()
+  await expect(workspace).toHaveAttribute("data-collapsed", "")
+  await page.screenshot({ path: info.outputPath("deeplens-collapsed.png") })
+  await page.setViewportSize({ width: 390, height: 844 })
+  const narrowHeader = page.locator("[data-session-title]")
+  await expect(narrowHeader).toBeVisible()
+  await expect(narrowHeader.getByRole("img", { name: "移动智能 MobileAI" })).toHaveCount(0)
+  expect(data.errors).toEqual([])
+})
+
+test("medium research links open real generated artifacts without loading expert child sessions", async ({ page, baseURL }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const data = await setupGeneralChat(page, {
+    agentType: "deepinsight",
+    agent: "deepinsight/deepinsight-quick",
+    turns: 1,
+    artifactDirectory: `${homeDirectory}/runs/medium-study`,
+  })
+  const path = "runs/medium-study/research_report.md"
+  let childReads = 0
+  await page.route(`**/session/${data.session.id}/children*`, (route) => {
+    childReads++
+    return route.fulfill({ json: [] })
+  })
+  await page.route("**/file?*", (route) => {
+    const url = new URL(route.request().url())
+    if (!url.searchParams.get("path")?.includes("medium-study")) return route.fallback()
+    return route.fulfill({
+      json: [{ name: "research_report.md", path, absolute: `${homeDirectory}/${path}`, type: "file" }],
+    })
+  })
+  await page.route("**/file/content?*", (route) => route.fulfill({ json: { type: "text", content: "# 实际生成的报告" } }))
+  await page.goto(data.href(baseURL!))
+  const panel = page.locator('[data-session-workspace="expert"]')
+  await expect(panel).toHaveAttribute("data-collapsed", "")
+  await expect(page.locator("[data-workbench-agent-strip]")).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath("medium-collapsed.png") })
+  await panel.getByRole("button", { name: "分析团队", exact: true }).click()
+  const dag = panel.locator("[data-quick-expert-dag] [data-layered-agent-dag]")
+  await expect(dag).toBeVisible()
+  await expect.poll(() => dag.locator("img").evaluateAll((images: HTMLImageElement[]) =>
+    images.length > 0 && images.every((image) => image.naturalWidth > 0),
+  )).toBe(true)
+  await page.screenshot({ path: info.outputPath("medium-expanded.png") })
+  await panel.getByRole("button", { name: "收起工作区" }).click()
+  await page.getByText("research_report.md", { exact: true }).click()
+  await expect(panel.locator('[data-workspace-tab="files"]')).toHaveAttribute("aria-pressed", "true")
+  await expect(panel.getByRole("heading", { name: "实际生成的报告" })).toBeVisible()
+  await panel.getByRole("button", { name: "文字报告", exact: true }).click()
+  await expect(panel.getByRole("heading", { name: "实际生成的报告" })).toBeVisible()
+  expect(childReads).toBe(0)
+  expect(data.errors).toEqual([])
+})

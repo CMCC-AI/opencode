@@ -9,7 +9,6 @@ export default function LocationCase(props: DedicatedCaseProps) {
     <DeepGeoSnapshotWorkbenchProvider snapshot={props.snapshot} artifactSource={props.artifactSource}>
       <DedicatedCaseLayout
         header={props.header}
-        persistKey="deepgeo-pro-panels"
         label="AI+位置"
         dagRows={DEEPGEO_DAG_LEVELS.length}
         left={<DeepGeoSessionView />}

@@ -277,6 +277,7 @@ export const { use: useDockApi, provider: DockApiProvider } = createSimpleContex
       user: undefined as DockApiUser | undefined,
       workspace: undefined as DockApiWorkspace | undefined,
       sessions: [] as DockApiSession[],
+      historyReady: props.loadHistory === false,
     })
 
     let authEpoch = 0
@@ -319,6 +320,7 @@ export const { use: useDockApi, provider: DockApiProvider } = createSimpleContex
         user: undefined,
         workspace: undefined,
         sessions: [],
+        historyReady: props.loadHistory === false,
       })
     }
 
@@ -407,9 +409,14 @@ export const { use: useDockApi, provider: DockApiProvider } = createSimpleContex
     }
 
     const loadSessions = async () => {
-      const sessions = await request<DockApiSession[]>("/api/dockapi/sessions")
-      setState("sessions", sessions)
-      return sessions
+      const epoch = authEpoch
+      try {
+        const sessions = await request<DockApiSession[]>("/api/dockapi/sessions")
+        if (epoch === authEpoch) setState("sessions", sessions)
+        return sessions
+      } finally {
+        if (epoch === authEpoch) setState("historyReady", true)
+      }
     }
 
     const loadSessionsSafely = async () => {
@@ -506,7 +513,7 @@ export const { use: useDockApi, provider: DockApiProvider } = createSimpleContex
           }).then(readResponse<AuthResponse>)
           if (epoch !== authEpoch) throw new DockApiError("登录状态已变化", 409)
           saveTokens(auth)
-          setState("status", "authenticated")
+          setState({ status: "authenticated", historyReady: props.loadHistory === false })
           if (props.loadHistory !== false) await loadSessionsSafely()
         },
         register(input: { name: string; phone: string; password: string }) {

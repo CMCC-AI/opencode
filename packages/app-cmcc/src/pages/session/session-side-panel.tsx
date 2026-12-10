@@ -41,9 +41,11 @@ import {
   artifactPreviewKind,
   artifactReportFiles,
   artifactText,
-  resolveArtifactPath,
 } from "@/pages/session/artifact-preview"
 import { cmccArtifactDirectory } from "@/utils/cmcc-workspace"
+import { bindMarkdownArtifacts } from "./markdown-artifact-links"
+import { WorkspaceNavigation } from "./desktop-workspace"
+import { WorkspaceResizeHandle } from "./workspace-resize-handle"
 import {
   cmccScanWorkspaceArtifactPaths,
   cmccScopedArtifactPath,
@@ -115,18 +117,6 @@ function downloadBlob(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 0)
 }
 
-function markdownArtifactElement(target: EventTarget | null) {
-  if (!(target instanceof Element)) return undefined
-  const element = target.closest<HTMLElement>("a") ?? target.closest<HTMLElement>("code")
-  if (!element?.closest('[data-component="markdown"]')) return undefined
-  return element
-}
-
-function markdownArtifactCandidate(element: HTMLElement) {
-  if (element instanceof HTMLAnchorElement) return element.getAttribute("href") ?? element.textContent ?? ""
-  return element.textContent ?? ""
-}
-
 export function SessionSidePanel(props: {
   generalChat?: boolean
   canReview: () => boolean
@@ -143,6 +133,8 @@ export function SessionSidePanel(props: {
   open?: () => boolean
   width?: () => string
   plain?: boolean
+  desktopWorkspace?: boolean
+  workspaceActionsRef?: (element: HTMLDivElement) => void
 }) {
   const layout = useLayout()
   const settings = useSettings()
@@ -470,62 +462,7 @@ export function SessionSidePanel(props: {
     setCmcc("activeTab", "artifacts")
   }
 
-  const activateMarkdownArtifact = (target: EventTarget | null) => {
-    const element = markdownArtifactElement(target)
-    if (!element) return false
-    const path =
-      element.dataset.cmccArtifactPath ?? resolveArtifactPath(markdownArtifactCandidate(element), artifactPaths())
-    if (!path) return false
-    openArtifact(path)
-    return true
-  }
-
-  createEffect(() => {
-    const paths = artifactPaths()
-    queueMicrotask(() => {
-      document.querySelectorAll<HTMLElement>('[data-component="markdown"] :is(a, code)').forEach((element) => {
-        const path = resolveArtifactPath(markdownArtifactCandidate(element), paths)
-        if (!path) {
-          delete element.dataset.cmccArtifactPath
-          if (element.dataset.cmccArtifactInteractive === "true") {
-            delete element.dataset.cmccArtifactInteractive
-            element.removeAttribute("role")
-            element.removeAttribute("tabindex")
-            element.removeAttribute("title")
-          }
-          return
-        }
-
-        element.dataset.cmccArtifactPath = path
-        element.title = "在右侧预览"
-        if (element instanceof HTMLAnchorElement) return
-        element.dataset.cmccArtifactInteractive = "true"
-        element.setAttribute("role", "button")
-        element.tabIndex = 0
-      })
-    })
-  })
-
-  createEffect(() => {
-    const click = (event: MouseEvent) => {
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-      if (!activateMarkdownArtifact(event.target)) return
-      event.preventDefault()
-      event.stopPropagation()
-    }
-    const keydown = (event: KeyboardEvent) => {
-      if (event.key !== "Enter" && event.key !== " ") return
-      if (!activateMarkdownArtifact(event.target)) return
-      event.preventDefault()
-      event.stopPropagation()
-    }
-    window.addEventListener("click", click, true)
-    window.addEventListener("keydown", keydown, true)
-    onCleanup(() => {
-      window.removeEventListener("click", click, true)
-      window.removeEventListener("keydown", keydown, true)
-    })
-  })
+  bindMarkdownArtifacts(artifactPaths, openArtifact)
 
   const openBrowser = () => {
     const value = cmcc.browser.draft.trim()
@@ -619,20 +556,23 @@ export function SessionSidePanel(props: {
       <aside
         id="review-panel"
         aria-label={language.t("session.panel.reviewAndFiles")}
-        aria-hidden={!open()}
-        inert={!open()}
+        aria-hidden={!open() && !props.desktopWorkspace}
+        inert={!open() && !props.desktopWorkspace}
+        data-session-workspace={props.desktopWorkspace ? "classic" : undefined}
+        data-collapsed={props.desktopWorkspace && !open() ? "" : undefined}
         class="relative min-w-0 h-full flex shrink-0 overflow-hidden bg-background-base"
         classList={{
-          "pointer-events-none": !open(),
+          "pointer-events-none": !open() && !props.desktopWorkspace,
           "transition-[width] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] motion-reduce:transition-none":
             !props.size.active() && !props.reviewSnap,
           "rounded-[10px] shadow-[var(--v2-elevation-raised)] overflow-hidden":
             settings.general.newLayoutDesigns() && !props.plain,
           "flex-1": reviewOpen() && !props.width,
         }}
-        style={{ width: panelWidth() }}
+        style={{ width: props.desktopWorkspace ? undefined : panelWidth() }}
       >
-        <Show when={open()}>
+        <Show when={props.desktopWorkspace && open()}><WorkspaceResizeHandle /></Show>
+        <Show when={open() || props.desktopWorkspace}>
           <div
             data-cmcc-side-panel
             class="size-full flex"
@@ -641,11 +581,11 @@ export function SessionSidePanel(props: {
             }}
           >
             <div
-              aria-hidden={!reviewOpen()}
-              inert={!reviewOpen()}
+              aria-hidden={!reviewOpen() && !props.desktopWorkspace}
+              inert={!reviewOpen() && !props.desktopWorkspace}
               class="relative min-w-0 h-full flex-1 overflow-hidden bg-background-base"
               classList={{
-                "pointer-events-none": !reviewOpen(),
+                "pointer-events-none": !reviewOpen() && !props.desktopWorkspace,
               }}
             >
               <div class="size-full min-w-0 h-full bg-background-base">
@@ -784,6 +724,11 @@ export function SessionSidePanel(props: {
                 >
                   <CmccAssistantPanel
                     generalChat={props.generalChat}
+                    workspace={props.desktopWorkspace ? {
+                      open: open(),
+                      setOpen: (value) => value ? openReviewPanel() : view().reviewPanel.close(),
+                      actionsRef: props.workspaceActionsRef,
+                    } : undefined}
                     active={cmcc.activeTab}
                     setActive={(tab) => setCmcc("activeTab", tab)}
                     todos={todos()}
@@ -920,6 +865,7 @@ export function SessionSidePanel(props: {
 
 function CmccAssistantPanel(props: {
   generalChat?: boolean
+  workspace?: { open: boolean; setOpen: (value: boolean) => void; actionsRef?: (element: HTMLDivElement) => void }
   active: CmccPanelTab
   setActive: (tab: CmccPanelTab) => void
   todos: Todo[]
@@ -969,6 +915,7 @@ function CmccAssistantPanel(props: {
 
   return (
     <div class="flex size-full min-w-0 flex-col bg-v2-background-bg-base">
+      <Show when={props.workspace} fallback={
       <div class="cmcc-side-tabs sticky top-0 z-10 flex h-12 shrink-0 items-center gap-1 overflow-x-auto border-b border-v2-border-border-base bg-v2-background-bg-base px-3">
         <For each={tabs()}>
           {(tab) => (
@@ -986,6 +933,20 @@ function CmccAssistantPanel(props: {
           )}
         </For>
       </div>
+      }>
+        {(workspace) => (
+          <WorkspaceNavigation
+            label="对话工作区"
+            tabs={tabs()}
+            active={props.active}
+            select={props.setActive}
+            expanded={workspace().open}
+            setExpanded={workspace().setOpen}
+            actionsRef={workspace().actionsRef}
+          />
+        )}
+      </Show>
+      <div data-workspace-body class="flex min-h-0 flex-1 flex-col">
       <Show when={props.openArtifacts.length > 0 && (props.active === "artifacts" || props.active === "browser")}>
         <CmccArtifactTabs
           paths={props.openArtifacts}
@@ -1049,6 +1010,7 @@ function CmccAssistantPanel(props: {
             </Show>
           </Match>
         </Switch>
+      </div>
       </div>
     </div>
   )

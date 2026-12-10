@@ -5,30 +5,46 @@ import { homeDirectory, setupHomePage } from "./home-fixture"
 test.use({ locale: "zh-CN" })
 
 for (const cached of [false, true]) {
-  test(`graph fits all nodes, focuses a curved link and resets layout on entry (cached=${cached})`, async ({ page }, info) => {
+  test(`graph fits all nodes, highlights hovered links and resets layout on entry (cached=${cached})`, async ({ page }, info) => {
     await page.setViewportSize({ width: 1920, height: 1080 })
     await setupHomePage(page, { models: true })
-    // Record a painted Bezier midpoint to exercise native canvas hit-testing rather than guessed coordinates.
+    // Track painted curves and labels so the hover test exercises the real canvas.
     await page.addInitScript(() => {
       const proto = CanvasRenderingContext2D.prototype
+      const clear = proto.clearRect
       const move = proto.moveTo
       const curve = proto.quadraticCurveTo
+      const fill = proto.fillText
       const starts = new WeakMap<CanvasRenderingContext2D, { x: number; y: number }>()
+      const graph = (ctx: CanvasRenderingContext2D) => ctx.canvas.closest('[data-testid="knowledge-graph-canvas"]')
+      proto.clearRect = function (x, y, w, h) {
+        clear.call(this, x, y, w, h)
+        if (!graph(this)) return
+        this.canvas.dataset.curves = "[]"
+        this.canvas.dataset.references = "[]"
+      }
       proto.moveTo = function (x, y) {
         starts.set(this, { x, y })
         move.call(this, x, y)
       }
       proto.quadraticCurveTo = function (cx, cy, x, y) {
         const start = starts.get(this)
-        if (start && this.canvas.closest('[data-testid="knowledge-graph-canvas"]')) {
+        if (start && graph(this)) {
           const t = this.getTransform()
           const point = t.transformPoint({ x: (start.x + 2 * cx + x) / 4, y: (start.y + 2 * cy + y) / 4 })
           const { canvas } = this
-          canvas.dataset.curve = JSON.stringify({
+          canvas.dataset.curves = JSON.stringify([...JSON.parse(canvas.dataset.curves ?? "[]"), {
             x: point.x * canvas.clientWidth / canvas.width, y: point.y * canvas.clientHeight / canvas.height,
-          })
+          }])
         }
         curve.call(this, cx, cy, x, y)
+      }
+      proto.fillText = function (text, x, y, maxWidth) {
+        fill.call(this, text, x, y, maxWidth)
+        if (text !== "引用" || !graph(this)) return
+        const point = this.getTransform().transformPoint({ x, y })
+        const { canvas } = this
+        canvas.dataset.references = JSON.stringify([...JSON.parse(canvas.dataset.references ?? "[]"), [point.x, point.y]])
       }
     })
     const errors: string[] = []
@@ -153,20 +169,31 @@ for (const cached of [false, true]) {
 
     if (!cached) {
       await page.getByRole("button", { name: "图谱参数", exact: true }).click()
-      const status = page.getByTestId("knowledge-graph-canvas").getByRole("status")
       const original = await nodeCenters()
-      const curve = JSON.parse((await canvas.getAttribute("data-curve"))!)
-      await canvas.click({ position: curve })
-      await expect(status).toHaveText("已选中引用关系")
+      const references = async (): Promise<[number, number][]> =>
+        JSON.parse((await canvas.getAttribute("data-references")) ?? "[]")
+      await expect.poll(references).toEqual([])
+      const curves: { x: number; y: number }[] = JSON.parse((await canvas.getAttribute("data-curves"))!)
+      const first = curves[0]
+      const second = curves.find((point) => Math.hypot(point.x - first.x, point.y - first.y) > 20)!
+      await canvas.hover({ position: first })
+      await expect.poll(references).toHaveLength(1)
       await expect.poll(async () => (await nodeCenters()).length).toBe(2)
       await page.screenshot({ path: info.outputPath("graph-focused.png") })
-      await page.keyboard.press("Escape")
-      await expect(status).toBeEmpty()
+      const firstLabel = await references()
+      await canvas.hover({ position: second })
+      await expect.poll(async () => {
+        const labels = await references()
+        return labels.length === 1 && Math.hypot(labels[0][0] - firstLabel[0][0], labels[0][1] - firstLabel[0][1]) > 20
+      }).toBe(true)
+      await expect.poll(async () => (await nodeCenters()).length).toBe(2)
+      await canvas.hover({ position: { x: 3, y: 3 } })
+      await expect.poll(references).toEqual([])
       await expect.poll(nodeCenters).toEqual(original)
-      await canvas.click({ position: curve })
-      await expect(status).not.toBeEmpty()
-      await canvas.click({ position: { x: 3, y: 3 } })
-      await expect(status).toBeEmpty()
+      await canvas.click({ position: first })
+      await expect.poll(references).toHaveLength(1)
+      await page.getByRole("button", { name: "适配全部节点" }).hover()
+      await expect.poll(references).toEqual([])
       await expect.poll(nodeCenters).toEqual(original)
       expect(documentReads).toBe(0)
       const scale = await canvas.evaluate((el: HTMLCanvasElement) => el.clientWidth / el.width)

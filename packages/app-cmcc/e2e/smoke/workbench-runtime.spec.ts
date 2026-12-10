@@ -148,6 +148,7 @@ for (const { agent, live } of [...agents.map((agent) => ({ agent, live: false })
     const start = performance.now()
     const server = Buffer.from("http://127.0.0.1:4096").toString("base64url")
     await page.goto(`/server/${server}/session/${rootId}`)
+    await page.getByRole("button", { name: "分析团队", exact: true }).click()
     const elapsed = page.getByText("思考时间", { exact: true }).locator("..").locator("strong")
     await expect(elapsed).toBeVisible()
     if (live) {

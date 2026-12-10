@@ -13,7 +13,7 @@ import {
   type JSX,
 } from "solid-js"
 import { createStore, produce } from "solid-js/store"
-import { Dynamic } from "solid-js/web"
+import { Dynamic, Portal } from "solid-js/web"
 import { useNavigate } from "@solidjs/router"
 import { useMutation } from "@tanstack/solid-query"
 import { createVirtualizer, defaultRangeExtractor, elementScroll, type VirtualItem } from "@tanstack/solid-virtual"
@@ -243,8 +243,27 @@ function TimelineDiffView(props: { diff: SummaryDiff }) {
   )
 }
 
+function TimelineSlot(props: { mount?: HTMLElement; children: JSX.Element }) {
+  return (
+    <Show when={props.mount} keyed fallback={props.children}>
+      {(mount) => {
+        const slot = document.createElement("div")
+        slot.className = "contents"
+        onCleanup(() => slot.remove())
+        // Keep overlapping timelines from appending to the same workspace outlet.
+        return (
+          <Portal mount={slot} ref={() => mount.replaceChildren(slot)}>
+            {props.children}
+          </Portal>
+        )
+      }}
+    </Show>
+  )
+}
+
 export function MessageTimeline(props: {
   generalChat?: boolean
+  showBrandLogo?: boolean
   classicProgress?: boolean
   assistantIdentity?: { name: string; avatar?: string }
   actions?: UserActions
@@ -262,6 +281,8 @@ export function MessageTimeline(props: {
   onKeepScrollPosition: () => void
   shouldAnchorBottom: () => boolean
   centered: boolean
+  titleMount?: HTMLElement
+  actionsMount?: HTMLElement
   setContentRef: (el: HTMLDivElement) => void
   userMessages: UserMessage[]
   anchor: (id: string) => string
@@ -341,7 +362,8 @@ export function MessageTimeline(props: {
     return chars.length > 12 ? `${chars.slice(0, 12).join("")}...` : value
   })
   const showHeader = createMemo(() => !!(titleValue() || parentID()))
-  const headerOffset = () => (showHeader() ? (props.generalChat ? 48 : 64) : 0)
+  const inlineHeader = () => showHeader() && !props.titleMount
+  const headerOffset = () => (inlineHeader() ? (props.generalChat ? 48 : 64) : 0)
   const projection = createTimelineProjection({
     messages: sessionMessages,
     userMessages: () => props.userMessages,
@@ -1171,6 +1193,7 @@ export function MessageTimeline(props: {
         id={anchor() ? props.anchor(input.row().userMessageID) : undefined}
         data-message-id={input.row().userMessageID}
         data-timeline-row={input.row()._tag}
+        data-workspace-conversation-row
         classList={{
           "cmcc-markdown-messages": true,
           "min-w-0 w-full max-w-full": true,
@@ -1501,10 +1524,11 @@ export function MessageTimeline(props: {
         onClick={props.onAutoScrollInteraction}
         class="relative min-w-0 w-full h-full"
         style={{
-          "--sticky-accordion-top": showHeader() ? "48px" : "0px",
+          "--sticky-accordion-top": inlineHeader() ? "48px" : "0px",
         }}
       >
         <Show when={showHeader()}>
+          <TimelineSlot mount={props.titleMount}>
           <div
             data-session-title
             classList={{
@@ -1536,7 +1560,7 @@ export function MessageTimeline(props: {
                 }}
               >
                 <div class="flex items-center min-w-0 flex-1 w-full">
-                  <Show when={props.generalChat}>
+                  <Show when={props.generalChat || props.showBrandLogo}>
                     <img
                       src="/brand/mobileai-horizontal.svg"
                       alt="移动智能 MobileAI"
@@ -1618,6 +1642,7 @@ export function MessageTimeline(props: {
                   </Show>
                 </div>
               </div>
+              <TimelineSlot mount={props.actionsMount}>
               <Show when={sessionID()} keyed>
                 {(id) => (
                   <div
@@ -1970,8 +1995,10 @@ export function MessageTimeline(props: {
                   </div>
                 )}
               </Show>
+              </TimelineSlot>
             </div>
           </div>
+          </TimelineSlot>
         </Show>
         <div
           data-timeline-virtual-content

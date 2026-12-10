@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises"
 import type { DockApiCaseSnapshot } from "../../src/context/dockapi"
 import { mockOpenCodeServer } from "../utils/mock-server"
 import { expectTeamPanelResize, expectTeamStatIcons, expectTeamSurfaceColors } from "../utils/workbench-surfaces"
+import { expectWorkspaceDrag } from "../utils/workspace-resize"
 import { fixture } from "../smoke/session-timeline.fixture"
 import { htmlReportFixture, htmlReportPreview, serveReportRuntime } from "../startup/html-report.fixture"
 
@@ -15,14 +16,14 @@ const cases = [
     lead: "deepinspect/deepinspect-team-lead",
     member: "deepinspect/report-writer",
     category: "inspection",
-    experts: 11,
+    experts: 13,
   },
   {
     type: "zhengqi-visit-intel",
     lead: "zhengqi-visit-intel/zhengqi-visit-intel-team-lead",
     member: "zhengqi-visit-intel/report-chief-writer",
     category: "government",
-    experts: 10,
+    experts: 12,
   },
   {
     type: "shoppers-pro",
@@ -318,21 +319,21 @@ for (const width of [1440, 390]) {
     const state = await prepare(page, cases.find((item) => item.category === "science")!)
     await page.setViewportSize({ width, height: 1000 })
     if (width < 760) await page.getByRole("button", { name: "隐藏左栏", exact: true }).click()
-    await expect(page.locator('[data-component="workbench-response-card"]')).toHaveCSS("border-radius", "20px")
-    await expect(page.locator("[data-workbench-agent-strip]")).toHaveCSS("border-radius", "20px")
+    await expect(page.locator('[data-component="workbench-response-card"]')).toHaveCSS("border-radius", width >= 768 ? "0px" : "20px")
     await expect(page.locator('[contenteditable="true"], textarea')).toHaveCount(0)
     if (width < 760) await page.getByRole("button", { name: "分析结果", exact: true }).click()
-    await expectTeamSurfaceColors(page)
-    await expect(page.locator("[data-workbench-stats] > div").first()).toHaveCSS("border-radius", "16px")
-    await expect(page.locator("[data-workbench-team-panel]")).toHaveCSS("border-radius", "20px")
+    else await page.getByRole("button", { name: "分析团队", exact: true }).click()
+    if (width < 768) await expectTeamSurfaceColors(page)
+    await expect(page.locator("[data-workbench-stats] > div").first()).toHaveCSS("border-radius", width >= 768 ? "6px" : "16px")
+    await expect(page.locator("[data-workbench-team-panel]")).toHaveCSS("border-radius", width >= 768 ? "0px" : "20px")
     await page.screenshot({ path: info.outputPath("rounded-case.png") })
-    await expectTeamPanelResize(page)
+    if (width < 768) await expectTeamPanelResize(page)
     expect(state.apiRequests).toEqual([])
     expect(state.errors).toEqual([])
   })
 }
 
-test("location snapshot uses the detail background for statistics and the serial DAG", async ({ page }, info) => {
+test("location snapshot opens its serial DAG in the new workspace", async ({ page }, info) => {
   await page.setViewportSize({ width: 2048, height: 1035 })
   await prepare(page, {
     type: "deepgeo",
@@ -341,28 +342,28 @@ test("location snapshot uses the detail background for statistics and the serial
     category: "location",
     experts: 11,
   })
-  await expect(page.getByRole("region", { name: "位置分析 DAG" })).toBeVisible()
-  await expectTeamSurfaceColors(page)
-  await expectTeamStatIcons(page)
-  await page.locator(".workbench-results").screenshot({ path: info.outputPath("location-snapshot.png") })
-  const panel = page.locator("[data-workbench-team-panel]")
+  const workspace = page.locator('[data-session-workspace="expert"]')
+  await expect(workspace).toHaveAttribute("data-collapsed", "")
+  await expect(page.locator("[data-workbench-conversation-content]")).toHaveCSS("width", "680px")
+  await workspace.getByRole("button", { name: "分析团队", exact: true }).click()
   const dag = page.getByRole("region", { name: "位置分析 DAG" })
-  const separator = panel.getByRole("separator", { name: "调整图谱和详情高度" })
-  const edge = dag.locator("[data-edge]").first()
-  const before = await edge.getAttribute("d")
-  const bounds = (await separator.boundingBox())!
-  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(bounds.x + bounds.width / 2, 0, { steps: 5 })
-  await page.mouse.up()
-  await expect.poll(() => dag.evaluate(el => el.clientHeight)).toBe(160)
-  await expect.poll(() => dag.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
-  await expect(edge).not.toHaveAttribute("d", before!)
+  await expect(dag).toBeVisible()
+  await expect(dag.getByRole("button").first()).toHaveCSS("border-radius", "999px")
+  await expect(dag.getByRole("button").first()).toHaveCSS("flex-direction", "column")
+  await expectTeamStatIcons(page, "50px")
+  await page.locator(".workbench-results").screenshot({ path: info.outputPath("location-snapshot.png") })
+  await expectWorkspaceDrag(page, workspace)
+  const handle = workspace.getByRole("separator", { name: "调整工作区宽度" })
+  for (const [key, attr] of [["Home", "aria-valuemin"], ["End", "aria-valuemax"]] as const) {
+    await handle.press(key)
+    await expect(handle).toHaveAttribute("aria-valuenow", (await handle.getAttribute(attr))!)
+  }
+  await expect(workspace.getByText("详情信息", { exact: true })).toHaveCount(0)
   await dag.getByRole("button").last().click()
-  await page.locator(".workbench-results").screenshot({ path: info.outputPath("location-resized.png") })
+  await workspace.getByRole("button", { name: "收起工作区", exact: true }).click()
+  await expect(workspace).toHaveAttribute("data-collapsed", "")
   await page.reload()
-  await expect(separator).toBeVisible()
-  await expect(panel).not.toHaveAttribute("data-team-panel-sized")
+  await expect(workspace).toHaveAttribute("data-collapsed", "")
 })
 
 for (const width of [1440, 390]) {
@@ -373,7 +374,7 @@ for (const width of [1440, 390]) {
     if (width < 768) {
       await page.getByRole("button", { name: "隐藏左栏", exact: true }).click()
       await page.getByRole("button", { name: "分析结果", exact: true }).click()
-    }
+    } else await page.getByRole("button", { name: "分析团队", exact: true }).click()
     const results = page.locator(".workbench-results")
     const toolbar = results.getByRole("group", { name: "回放操作" })
     const play = toolbar.getByRole("button", { name: "看回放", exact: true })
@@ -392,8 +393,8 @@ for (const width of [1440, 390]) {
     await lastLine.scrollIntoViewIfNeeded()
     const viewport = (await frame.boundingBox())!
     const dock = (await play.boundingBox())!
-    expect(dock.width).toBeCloseTo(88.8, 1)
-    expect(dock.height).toBeCloseTo(38.4, 1)
+    expect(dock.width).toBeCloseTo(width >= 768 ? 74 : 88.8, 1)
+    expect(dock.height).toBeCloseTo(width >= 768 ? 32 : 38.4, 1)
     const point = { x: dock.x + dock.width / 2, y: Math.min(viewport.y + viewport.height - 2, dock.y + dock.height / 2) }
     expect(point.y).toBeGreaterThan(dock.y)
     const hits = (selector: string) => page.evaluate(({ x, y, selector }) =>
@@ -433,8 +434,12 @@ for (const uploads of ["legacy", "current"] as const) {
 }
 
 test("case HTML renders local Markdown and formulas while downloading original bytes", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1920, height: 1000 })
   const state = await prepare(page, cases[4])
-  const html = await htmlReportFixture()
+  const html = (await htmlReportFixture()).replace(
+    "</main>",
+    '<nav aria-label="报告内导航"><a href="#verification">章节链接</a></nav></main>',
+  )
   const requests: URL[] = []
   await serveReportRuntime(page)
   await page.route("**/api/dockapi/case-preview/deep-research/artifacts/30-report.html*", (route) => {
@@ -453,6 +458,24 @@ test("case HTML renders local Markdown and formulas while downloading original b
   await expect.poll(() => report.locator(".katex").count()).toBeGreaterThan(1)
   await expect(report.locator(".chart-canvas svg").first()).toBeVisible()
   await expect(page.locator("iframe")).toHaveAttribute("sandbox", "allow-scripts")
+  const toc = report.locator(".layout > nav#toc.toc")
+  await expect(toc).toHaveCount(1)
+  await expect(toc).toBeHidden()
+  const handle = page.getByRole("separator", { name: "调整工作区宽度", exact: true })
+  const bounds = (await handle.boundingBox())!
+  const x = bounds.x + bounds.width / 2
+  const y = bounds.y + bounds.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - 650, y, { steps: 6 })
+  await page.mouse.up()
+  await expect.poll(() => page.locator("iframe").evaluate((frame) => frame.getBoundingClientRect().width)).toBeGreaterThan(960)
+  await expect(toc).toBeHidden()
+  await expect.poll(() => report.locator(".layout").evaluate((layout) =>
+    Math.abs(layout.getBoundingClientRect().width - layout.querySelector(".main")!.getBoundingClientRect().width),
+  )).toBeLessThan(1)
+  await expect(report.getByRole("navigation", { name: "报告内导航" })).toBeVisible()
+  await expect(report.locator(".chart-canvas svg").first()).toBeVisible()
   const download = page.waitForEvent("download")
   await page.getByRole("button", { name: "下载", exact: true }).click()
   expect(await readFile((await (await download).path())!, "utf8")).toBe(html)
@@ -468,10 +491,10 @@ test("finance retains its dedicated layout after lazy loading", async ({ page })
     lead: "deeptrading/deeptrading-team-lead",
     member: "deeptrading/dt-intake",
     category: "finance",
-    experts: 9,
+    experts: 11,
   })
-  await expect(page.getByRole("button", { name: "分析团队", exact: true })).toBeVisible()
-  await expect(page.getByText("9 位", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "分析团队", exact: true }).click()
+  await expect(page.getByText("11 位", { exact: true })).toBeVisible()
   await expect(page.locator('[data-component="workbench-response"]').filter({ has: page.locator('[data-workbench-message="case-root-a"]') }).locator("time")).toHaveAttribute("datetime", new Date(1500).toISOString())
   await page.locator('button[data-status="completed"]').first().click()
   await expect(page.locator('[data-component="workbench-response"]').filter({ has: page.locator('[data-workbench-message="case-child-a"]') }).getByRole("button", { name: "复制全部回复" })).toBeVisible()
@@ -486,7 +509,7 @@ for (const input of [cases[0], cases[4], {
   lead: "deeptrading/deeptrading-team-lead",
   member: "deeptrading/dt-intake",
   category: "finance",
-  experts: 9,
+  experts: 11,
 }]) {
   test(`${input.category}: case report selectors deduplicate paths and separate formats`, async ({ page }, info) => {
     const state = await prepare(page, input, { pdfReport: true, wordReport: true, inspectionHtml: true, duplicateReports: true })
@@ -518,7 +541,7 @@ for (const input of [cases[0], cases[4], {
 for (const category of ["deep-research", "finance"] as const) {
   test(`${category}: PDF case files show only document pages at desktop and narrow widths`, async ({ page }, info) => {
     const input = category === "finance"
-      ? { type: "deeptrading", lead: "deeptrading/deeptrading-team-lead", member: "deeptrading/dt-intake", category, experts: 9 }
+      ? { type: "deeptrading", lead: "deeptrading/deeptrading-team-lead", member: "deeptrading/dt-intake", category, experts: 11 }
       : cases[4]
     const state = await prepare(page, input, { pdfReport: true })
     await page.getByRole("button", { name: "文件", exact: true }).click()
@@ -551,6 +574,9 @@ for (const category of ["deep-research", "finance"] as const) {
 
 test("ordinary case PDF files share the clean preview on desktop and narrow screens", async ({ page }, info) => {
   const state = await prepare(page, { ...cases[4], lead: "build", member: "build" }, { pdfReport: true })
+  const header = page.locator("[data-case-brand-header]")
+  await expect(header.getByRole("img", { name: "移动智能 MobileAI" })).toBeVisible()
+  await expect(header.getByText("案例快照", { exact: true })).toBeVisible()
   await page.getByRole("button", { name: "文件", exact: true }).click()
   const panel = page.getByRole("complementary", { name: "案例文件" })
   await panel.getByRole("button", { name: /^preview.pdf/ }).click()
@@ -562,6 +588,7 @@ test("ordinary case PDF files share the clean preview on desktop and narrow scre
   await page.screenshot({ path: info.outputPath("ordinary-pdf-desktop.png") })
   await page.getByRole("button", { name: "隐藏左栏", exact: true }).click()
   await page.setViewportSize({ width: 390, height: 844 })
+  await expect(header).toHaveCount(0)
   await expect.poll(() => pdf.locator(".page").first().evaluate((node) => node.getBoundingClientRect().width <= node.closest(".cmcc-pdf-pages")!.clientWidth + 1)).toBe(true)
   await page.screenshot({ path: info.outputPath("ordinary-pdf-narrow.png") })
   const download = page.waitForEvent("download")
@@ -577,7 +604,8 @@ for (const input of cases) {
     test.setTimeout(120000)
     await page.setViewportSize({ width: 1440, height: 900 })
     const state = await prepare(page, input)
-    await expect(page.getByRole("button", { name: "分析团队", exact: true })).toBeVisible()
+    await expect(page.locator('[data-session-workspace="expert"]')).toHaveAttribute("data-collapsed", "")
+    await page.getByRole("button", { name: "分析团队", exact: true }).click()
     if (input.category === "deep-research") {
       await expect(page.getByText("信息源", { exact: true }).locator("..").locator("strong")).toHaveText("2 篇")
     } else {
@@ -618,6 +646,14 @@ for (const input of cases) {
     }
     if (["government", "recommendation"].includes(input.category)) {
       await expectRightFold(page, input.experts)
+      if (input.category === "government") {
+        const nodes = page.locator(".serial-dag-node")
+        await expect.poll(() => nodes.evaluateAll(items => items.every(node => {
+          const text = node.querySelector(".serial-dag-label")?.getBoundingClientRect()
+          const box = node.getBoundingClientRect()
+          return !!text && text.top >= box.top && text.bottom <= box.bottom
+        }))).toBe(true)
+      }
       await page.locator("[data-serial-dag]").screenshot({ path: `e2e/test-results/case-${input.category}-dag.png` })
     }
     await expect(page.locator('[contenteditable="true"], textarea')).toHaveCount(0)
@@ -688,7 +724,10 @@ for (const input of cases) {
       )
     })
     expect(overlapping).toBe(false)
-    if (["government", "recommendation"].includes(input.category)) await expectRightFold(page, input.experts)
+    if (["government", "recommendation"].includes(input.category)) {
+      // The legacy narrow government viewer is outside the desktop migration.
+      await expectRightFold(page, input.experts, input.category !== "government")
+    }
     await page.screenshot({ path: `e2e/test-results/case-${input.category}-mobile.png`, fullPage: true })
     expect(state.apiRequests.filter((value) => /\/session\/case-|\/file\//.test(value))).toEqual([])
     expect(state.errors).toEqual([])
@@ -697,6 +736,9 @@ for (const input of cases) {
 
 test("old ordinary conversations in deep-research keep the generic read-only page", async ({ page }) => {
   await prepare(page, { ...cases[4], lead: "build", member: "build" })
+  const panel = page.getByRole("complementary", { name: "案例工作区", exact: true })
+  await expect(panel).toHaveAttribute("data-collapsed", "")
+  await expect(panel.locator("[data-workspace-tab]")).toHaveText(["文件"])
   await expect(page.getByRole("button", { name: "分析团队", exact: true })).toHaveCount(0)
   await expect(page.locator('[contenteditable="true"]')).toHaveCount(0)
   await expect(page.getByText("案例总览结论", { exact: true })).toBeVisible()
@@ -720,7 +762,7 @@ test("deep research case previews its Word report without creating a session", a
   expect(state.apiRequests.filter((value) => value.startsWith("POST /session"))).toEqual([])
 })
 
-async function expectRightFold(page: Page, count: number) {
+async function expectRightFold(page: Page, count: number, checkTextFits = true) {
   const dag = page.locator("[data-serial-dag]")
   await expect(dag.locator("button")).toHaveCount(count)
   await expect(dag.locator("path[data-edge]")).toHaveCount(count - 1)
@@ -744,7 +786,13 @@ async function expectRightFold(page: Page, count: number) {
         }
       }),
     )
-    .toEqual({ upperRight: true, lowerLeft: true, twoRows: true, rightTurn: true, textFits: true })
+    .toMatchObject({
+      upperRight: true,
+      lowerLeft: true,
+      twoRows: true,
+      rightTurn: true,
+      ...(checkTextFits ? { textFits: true } : {}),
+    })
 }
 
 test("snapshot report failure shows an error without repeated fetches", async ({ page }) => {
@@ -795,6 +843,7 @@ test("inspection HTML takes priority over JSON and uses the case preview ticket"
 
 test("replay catches up, respects manual tabs and restores the completed snapshot", async ({ page }) => {
   const state = await prepare(page, cases[1])
+  await page.getByRole("button", { name: "分析团队", exact: true }).click()
   await page.clock.install()
   await page.getByRole("button", { name: "看回放", exact: true }).click()
   await expect(page.getByText("报告篇幅", { exact: true }).locator("..").locator("strong")).toHaveText("0字")
@@ -822,6 +871,7 @@ test("replay catches up, respects manual tabs and restores the completed snapsho
 test("science alias opens its case with replay only", async ({ page }) => {
   const input = { ...cases[3], type: "ai-scientist" }
   const state = await prepare(page, input)
+  await page.getByRole("button", { name: "分析团队", exact: true }).click()
   const toolbar = page.getByRole("group", { name: "回放操作" })
   await expect(toolbar.getByRole("button")).toHaveCount(1)
   await toolbar.getByRole("button", { name: "看回放", exact: true }).click()

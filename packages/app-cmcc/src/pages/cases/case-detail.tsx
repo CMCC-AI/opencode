@@ -11,6 +11,7 @@ import type { Message, Part, SessionStatus } from "@opencode-ai/sdk/v2"
 import type { DockApiCaseArtifact, DockApiCaseSnapshot, DockApiLoadedCase } from "@/context/dockapi"
 import { useDockApi } from "@/context/dockapi"
 import { CaseDeleteDialog } from "@/components/case-delete-dialog"
+import { CmccPageBrandBar } from "@/components/cmcc-page-brand-bar"
 import { PdfPreview } from "@/components/pdf-preview-lazy"
 import type {
   DeepTradingArtifactSource,
@@ -24,6 +25,7 @@ import { loadCaseData } from "./load-case"
 import type { DedicatedCaseProps } from "./dedicated-case-layout"
 import { DEEPINSIGHT_LEAD_AGENT, shouldUseDeepInsightPage } from "@/pages/session/deepinsight/page-selection"
 import { WorkbenchReplayToolbar } from "@/pages/session/agent-workbench/replay-toolbar"
+import { DesktopExpertWorkspace, ExpertResultsContent, WorkspaceNavigation, useDesktopExpertWorkspace } from "@/pages/session/desktop-workspace"
 import {
   CASE_FILE_PANEL_DEFAULT_WIDTH,
   caseFilePanelMaxWidth,
@@ -111,23 +113,21 @@ function CaseDetailContent(props: { value: LoadedCase }) {
   const [state, setState] = createStore({ deleteOpen: false })
   const source = createCaseArtifactSource(props.value.previewBaseUrl)
   const category = cmccCaseCategoryByAgentType(props.value.detail.agentType)?.code
-  const header = (
-    <header class="flex h-12 shrink-0 items-center gap-3 border-b border-[#e3e7ef] bg-white px-4">
-      <button
-        type="button"
-        class="flex size-8 items-center justify-center rounded-[6px] text-[#63708a] hover:bg-[#f0f3f8]"
-        aria-label="返回案例库"
-        onClick={() => navigate("/cases")}
-      >
-        <Icon name="arrow-left" class="size-4" />
-      </button>
-      <span class="min-w-0 flex-1">
-        <strong class="block truncate text-[14px] font-medium text-[#30394d]">{props.value.detail.caseName}</strong>
-        <small class="block truncate text-[11px] text-[#8a93a6]">
-          {props.value.detail.categoryLabel} · {props.value.detail.caseTag}
-        </small>
-      </span>
-      <span class="rounded-full bg-[#edf3ff] px-2.5 py-1 text-[11px] text-[#3d73d8]">案例快照</span>
+  const desktop = createMediaQuery("(min-width: 768px)")
+  const back = () => (
+    <button
+      type="button"
+      class="flex size-8 shrink-0 items-center justify-center rounded-[6px] text-[#63708a] hover:bg-[#f0f3f8]"
+      aria-label="返回案例库"
+      title="返回案例库"
+      onClick={() => navigate("/cases")}
+    >
+      <Icon name="arrow-left" class="size-4" />
+    </button>
+  )
+  const snapshotActions = () => (
+    <>
+      <span class="shrink-0 rounded-full bg-[#edf3ff] px-2.5 py-1 text-[11px] text-[#3d73d8]">案例快照</span>
       <Show when={dockapi.user?.caseDeleteAllowed === true}>
         <button
           type="button"
@@ -139,7 +139,34 @@ function CaseDetailContent(props: { value: LoadedCase }) {
           <Icon name="trash" class="size-4" />
         </button>
       </Show>
-    </header>
+    </>
+  )
+  const header = (
+    <Show
+      when={desktop()}
+      fallback={
+        <header class="flex h-12 shrink-0 items-center gap-3 border-b border-[#e3e7ef] bg-white px-4">
+          {back()}
+          <span class="min-w-0 flex-1">
+            <strong class="block truncate text-[14px] font-medium text-[#30394d]">{props.value.detail.caseName}</strong>
+            <small class="block truncate text-[11px] text-[#8a93a6]">
+              {props.value.detail.categoryLabel} · {props.value.detail.caseTag}
+            </small>
+          </span>
+          {snapshotActions()}
+        </header>
+      }
+    >
+      <header class="shrink-0" data-case-brand-header>
+        <CmccPageBrandBar>
+          <h1 class="sr-only">{props.value.detail.caseName}</h1>
+          <div class="flex items-center gap-3">
+            {back()}
+            {snapshotActions()}
+          </div>
+        </CmccPageBrandBar>
+      </header>
+    </Show>
   )
 
   const deleteDialog = (
@@ -190,6 +217,7 @@ function GenericCaseLayout(props: {
     selectedSessionId: props.value.snapshot.rootSessionId,
     view: "process" as "process" | "files",
     filesOpen: false,
+    selectedFile: undefined as DockApiCaseArtifact | undefined,
     playing: false,
     progress: 1,
   })
@@ -232,152 +260,234 @@ function GenericCaseLayout(props: {
     visibleSessions().find((session) => session.id === state.selectedSessionId),
   )
 
-  if (props.historyStyle) {
-    return (
-      <div class="relative flex size-full min-h-0 flex-col overflow-hidden bg-[var(--cmcc-home-background)]">
-        <header class="flex h-12 shrink-0 items-center gap-2 border-b border-v2-border-border-base px-3">
+  const desktop = createMediaQuery("(min-width: 768px)")
+  const historyHeader = () => (
+    <header class="flex h-12 shrink-0 items-center gap-2 border-b border-v2-border-border-base px-3">
+      <button
+        type="button"
+        aria-label="返回案例库"
+        class="flex size-8 shrink-0 items-center justify-center rounded-[6px] text-v2-icon-icon-muted hover:bg-v2-overlay-simple-overlay-hover hover:text-v2-icon-icon-base"
+        onClick={() => navigate("/cases")}
+      >
+        <Icon name="arrow-left" class="size-4" />
+      </button>
+      <div class="flex min-w-0 flex-1 items-center gap-2">
+        <Show
+          when={state.selectedSessionId !== props.value.snapshot.rootSessionId}
+          fallback={<h1 class="truncate text-[14px] font-medium text-v2-text-text-strong">{props.value.detail.caseName}</h1>}
+        >
           <button
             type="button"
-            aria-label="返回案例库"
-            class="flex size-8 shrink-0 items-center justify-center rounded-[6px] text-v2-icon-icon-muted hover:bg-v2-overlay-simple-overlay-hover hover:text-v2-icon-icon-base"
-            onClick={() => navigate("/cases")}
+            class="max-w-[40%] truncate text-[14px] text-v2-text-text-muted hover:text-v2-text-text-base"
+            onClick={() => setState("selectedSessionId", props.value.snapshot.rootSessionId)}
           >
-            <Icon name="arrow-left" class="size-4" />
+            {props.value.detail.caseName}
           </button>
-          <div class="flex min-w-0 flex-1 items-center gap-2">
-            <Show
-              when={state.selectedSessionId !== props.value.snapshot.rootSessionId}
-              fallback={<h1 class="truncate text-[14px] font-medium text-v2-text-text-strong">{props.value.detail.caseName}</h1>}
+          <span class="text-[13px] text-v2-text-text-faint">/</span>
+          <h1 class="truncate text-[14px] font-medium text-v2-text-text-strong">
+            {selectedSession()?.title || selectedSession()?.agent || "子会话"}
+          </h1>
+        </Show>
+      </div>
+      <Show when={!desktop()}>
+        <button
+          type="button"
+          title={props.value.snapshot.artifacts.length ? "文件" : "该案例没有产物文件"}
+          aria-label="文件"
+          aria-expanded={state.filesOpen}
+          disabled={!props.value.snapshot.artifacts.length}
+          class="flex size-8 shrink-0 items-center justify-center rounded-[6px] text-v2-icon-icon-muted hover:bg-v2-overlay-simple-overlay-hover hover:text-v2-icon-icon-base disabled:cursor-default disabled:opacity-35"
+          classList={{ "bg-v2-overlay-simple-overlay-hover text-v2-icon-icon-base": state.filesOpen }}
+          onClick={() => setState("filesOpen", !state.filesOpen)}
+        >
+          <IconV2 name="sidebar-right" class="size-4" />
+        </button>
+      </Show>
+    </header>
+  )
+
+  const conversation = () => (
+    <main
+      class="min-h-0 min-w-0 flex-1 overflow-y-auto py-5"
+      classList={{ "px-4 max-sm:px-2": !!props.historyStyle, "px-5 max-sm:px-3": !props.historyStyle }}
+    >
+      <DataProvider data={data()} directory="case://workspace" onNavigateToSession={(id) => setState("selectedSessionId", id)}>
+        <div
+          role="log"
+          data-slot="session-turn-list"
+          data-case-workspace-content
+          class="mx-auto flex w-full flex-col"
+          classList={{ "max-w-[800px] px-4": !!props.historyStyle, "max-w-[900px] space-y-5": !props.historyStyle }}
+        >
+          <Show when={desktop() && props.historyStyle && state.selectedSessionId !== props.value.snapshot.rootSessionId}>
+            <button
+              type="button"
+              class="mb-3 flex w-fit items-center gap-1.5 rounded-[6px] px-2 py-1 text-[13px] text-v2-text-text-muted hover:bg-v2-overlay-simple-overlay-hover hover:text-v2-text-text-base"
+              onClick={() => setState("selectedSessionId", props.value.snapshot.rootSessionId)}
             >
-              <button
-                type="button"
-                class="max-w-[40%] truncate text-[14px] text-v2-text-text-muted hover:text-v2-text-text-base"
-                onClick={() => setState("selectedSessionId", props.value.snapshot.rootSessionId)}
-              >
-                {props.value.detail.caseName}
-              </button>
-              <span class="text-[13px] text-v2-text-text-faint">/</span>
-              <h1 class="truncate text-[14px] font-medium text-v2-text-text-strong">
-                {selectedSession()?.title || selectedSession()?.agent || "子会话"}
-              </h1>
-            </Show>
-          </div>
+              <Icon name="arrow-left" class="size-3.5" />
+              返回总览
+            </button>
+          </Show>
+          <For each={userMessages()}>
+            {(message) => (
+              <SessionTurn
+                sessionID={state.selectedSessionId}
+                messageID={message.id}
+                messages={selectedMessages()}
+                active={false}
+                status={{ type: "idle" }}
+                showReasoningSummaries={props.historyStyle ? false : undefined}
+                shellToolDefaultOpen={props.historyStyle ? false : undefined}
+                editToolDefaultOpen={props.historyStyle ? false : undefined}
+                classes={props.historyStyle
+                  ? { root: "min-w-0 w-full relative", content: "flex flex-col justify-between !overflow-visible", container: "w-full" }
+                  : { root: "!max-w-none", container: "!max-w-none" }}
+              />
+            )}
+          </For>
+          <Show when={!userMessages().length}>
+            <div class="py-20 text-center text-[13px] text-v2-text-text-faint">
+              {props.historyStyle ? "该会话尚未进入回放时间轴" : "该节点尚未进入回放时间轴"}
+            </div>
+          </Show>
+        </div>
+      </DataProvider>
+    </main>
+  )
+
+  const sessions = () => (
+    <div class="flex flex-col gap-1.5 p-3 max-md:flex-row max-md:overflow-x-auto">
+      <For each={visibleSessions()}>
+        {(session) => (
           <button
             type="button"
-            title={props.value.snapshot.artifacts.length ? "文件" : "该案例没有产物文件"}
-            aria-label="文件"
-            aria-expanded={state.filesOpen}
-            disabled={!props.value.snapshot.artifacts.length}
-            class="flex size-8 shrink-0 items-center justify-center rounded-[6px] text-v2-icon-icon-muted hover:bg-v2-overlay-simple-overlay-hover hover:text-v2-icon-icon-base disabled:cursor-default disabled:opacity-35"
-            classList={{ "bg-v2-overlay-simple-overlay-hover text-v2-icon-icon-base": state.filesOpen }}
-            onClick={() => setState("filesOpen", !state.filesOpen)}
+            data-selected={state.selectedSessionId === session.id ? "" : undefined}
+            class="min-h-11 min-w-0 shrink-0 rounded-[6px] px-3 py-2 text-left text-[12px] text-[#667188] hover:bg-[#f3f6fb] data-[selected]:bg-[#eaf1ff] data-[selected]:text-[#326edc] max-md:w-[150px]"
+            onClick={() => setState("selectedSessionId", session.id)}
           >
-            <IconV2 name="sidebar-right" class="size-4" />
+            <strong class="block truncate font-medium">{session.id === props.value.snapshot.rootSessionId ? "总览" : session.agent || session.title}</strong>
+            <small class="mt-0.5 block truncate text-[10px] opacity-70">{session.title}</small>
           </button>
-        </header>
+        )}
+      </For>
+    </div>
+  )
+  const files = () => <GenericCaseFiles artifacts={props.value.snapshot.artifacts} source={props.source} />
+  const replay = () => <WorkbenchReplayToolbar playing={state.playing} onReplay={() => (state.playing ? stop() : start())} />
 
-        <div class="flex min-h-0 flex-1 overflow-hidden pb-[72px]">
-          <main class="min-w-0 flex-1 overflow-y-auto px-4 py-5 max-sm:px-2">
-              <DataProvider data={data()} directory="case://workspace" onNavigateToSession={(id) => setState("selectedSessionId", id)}>
-              <div role="log" data-slot="session-turn-list" class="mx-auto flex w-full max-w-[800px] flex-col px-4">
-                <For each={userMessages()}>
-                  {(message) => (
-                    <SessionTurn
-                      sessionID={state.selectedSessionId}
-                      messageID={message.id}
-                      messages={selectedMessages()}
-                      active={false}
-                      status={{ type: "idle" }}
-                      showReasoningSummaries={false}
-                      shellToolDefaultOpen={false}
-                      editToolDefaultOpen={false}
-                      classes={{
-                        root: "min-w-0 w-full relative",
-                        content: "flex flex-col justify-between !overflow-visible",
-                        container: "w-full",
-                      }}
-                    />
-                  )}
-                </For>
-                <Show when={!userMessages().length}>
-                  <div class="py-20 text-center text-[13px] text-v2-text-text-faint">
-                    该会话尚未进入回放时间轴
-                  </div>
-                </Show>
-              </div>
-            </DataProvider>
-          </main>
-
-          <CaseHistoryFilePanel
-            open={state.filesOpen}
-            artifacts={props.value.snapshot.artifacts}
-            source={props.source}
-            onClose={() => setState("filesOpen", false)}
-          />
-        </div>
-
-        <WorkbenchReplayToolbar
-          playing={state.playing}
-          onReplay={() => (state.playing ? stop() : start())}
+  const narrow = () => props.historyStyle ? (
+    <>
+      <div class="flex min-h-0 flex-1 overflow-hidden pb-[72px]">
+        {conversation()}
+        <CaseHistoryFilePanel
+          open={state.filesOpen}
+          artifacts={props.value.snapshot.artifacts}
+          source={props.source}
+          selected={state.selectedFile}
+          select={(file) => setState("selectedFile", file)}
+          onClose={() => setState("filesOpen", false)}
         />
       </div>
-    )
-  }
-
-  return (
-    <div class="relative flex size-full min-h-0 flex-col overflow-hidden bg-[var(--cmcc-home-background)]">
-      {props.header}
+      {replay()}
+    </>
+  ) : (
+    <>
       <div class="flex h-11 shrink-0 items-center gap-2 border-b border-[#e1e5ed] bg-white px-4">
-        <button type="button" data-selected={state.view === "process" ? "" : undefined} class="h-8 rounded-[6px] px-4 text-[12px] text-[#7a8498] data-[selected]:bg-[#edf3ff] data-[selected]:text-[#3474e8]" onClick={() => setState("view", "process")}>分析过程</button>
-        <button type="button" data-selected={state.view === "files" ? "" : undefined} class="h-8 rounded-[6px] px-4 text-[12px] text-[#7a8498] data-[selected]:bg-[#edf3ff] data-[selected]:text-[#3474e8]" onClick={() => setState("view", "files")}>文件</button>
+        <For each={genericCaseTabs}>{(tab) => (
+          <button
+            type="button"
+            data-selected={state.view === tab.id ? "" : undefined}
+            class="h-8 rounded-[6px] px-4 text-[12px] text-[#7a8498] data-[selected]:bg-[#edf3ff] data-[selected]:text-[#3474e8]"
+            onClick={() => setState("view", tab.id)}
+          >
+            {tab.label}
+          </button>
+        )}</For>
       </div>
       <div class="min-h-0 flex-1 pb-[72px]">
-        <Show when={state.view === "process"} fallback={<GenericCaseFiles artifacts={props.value.snapshot.artifacts} source={props.source} />}>
-          <div class="flex size-full min-h-0 max-md:flex-col">
-            <aside class="w-[220px] shrink-0 overflow-y-auto border-r border-[#e1e5ed] bg-white p-3 max-md:h-[88px] max-md:w-full max-md:border-b max-md:border-r-0">
-              <div class="flex flex-col gap-1.5 max-md:flex-row max-md:overflow-x-auto">
-                <For each={visibleSessions()}>
-                  {(session) => (
-                    <button type="button" data-selected={state.selectedSessionId === session.id ? "" : undefined} class="min-h-11 shrink-0 rounded-[6px] px-3 py-2 text-left text-[12px] text-[#667188] hover:bg-[#f3f6fb] data-[selected]:bg-[#eaf1ff] data-[selected]:text-[#326edc] max-md:w-[150px]" onClick={() => setState("selectedSessionId", session.id)}>
-                      <strong class="block truncate font-medium">{session.id === props.value.snapshot.rootSessionId ? "总览" : session.agent || session.title}</strong>
-                      <small class="mt-0.5 block truncate text-[10px] opacity-70">{session.title}</small>
-                    </button>
-                  )}
-                </For>
-              </div>
+        <Show when={state.view === "process"} fallback={files()}>
+          <div class="flex size-full min-h-0 flex-col">
+            <aside class="h-[88px] w-full shrink-0 overflow-y-auto border-b border-[#e1e5ed] bg-white">
+              {sessions()}
             </aside>
-            <div class="min-h-0 flex-1 overflow-y-auto px-5 py-5 max-sm:px-3">
-              <DataProvider
-                data={data()}
-                directory="case://workspace"
-                onNavigateToSession={(id) => setState("selectedSessionId", id)}
-              >
-                <div class="mx-auto w-full max-w-[900px] space-y-5">
-                  <For each={userMessages()}>
-                    {(message) => (
-                      <SessionTurn
-                        sessionID={state.selectedSessionId}
-                        messageID={message.id}
-                        messages={selectedMessages()}
-                        active={false}
-                        status={{ type: "idle" }}
-                        classes={{ root: "!max-w-none", container: "!max-w-none" }}
-                      />
-                    )}
-                  </For>
-                  <Show when={!userMessages().length}>
-                    <div class="py-20 text-center text-[13px] text-[#929bad]">该节点尚未进入回放时间轴</div>
-                  </Show>
-                </div>
-              </DataProvider>
-            </div>
+            {conversation()}
           </div>
         </Show>
       </div>
-      <WorkbenchReplayToolbar
-        playing={state.playing}
-        onReplay={() => (state.playing ? stop() : start())}
+      {replay()}
+    </>
+  )
+
+  return (
+    <div class="relative flex size-full min-h-0 flex-col overflow-hidden bg-[var(--cmcc-home-background)]">
+      <Show when={props.historyStyle && !desktop()} fallback={props.header}>
+        {historyHeader()}
+      </Show>
+      <Show when={desktop()} fallback={narrow()}>
+        <div class="min-h-0 flex-1">
+          <DesktopExpertWorkspace
+            label="案例工作区"
+            left={<div class="relative flex size-full min-h-0 flex-col pb-[60px]">{conversation()}{replay()}</div>}
+            right={<GenericCaseWorkspace
+              filesOnly={props.historyStyle}
+              active={props.historyStyle ? "files" : state.view}
+              select={(tab) => setState("view", tab)}
+              onExpanded={props.historyStyle ? (open) => setState("filesOpen", open) : undefined}
+              sessions={sessions()}
+              files={props.historyStyle ? (
+                <CaseHistoryFilePanel
+                  embedded
+                  open
+                  artifacts={props.value.snapshot.artifacts}
+                  source={props.source}
+                  selected={state.selectedFile}
+                  select={(file) => setState("selectedFile", file)}
+                />
+              ) : files()}
+            />}
+          />
+        </div>
+      </Show>
+    </div>
+  )
+}
+
+const genericCaseTabs = [
+  { id: "process", label: "分析过程" },
+  { id: "files", label: "文件" },
+] as const
+type GenericCaseTab = (typeof genericCaseTabs)[number]["id"]
+
+function GenericCaseWorkspace(props: {
+  filesOnly?: boolean
+  active: GenericCaseTab
+  select: (tab: GenericCaseTab) => void
+  onExpanded?: (open: boolean) => void
+  sessions: JSX.Element
+  files: JSX.Element
+}) {
+  const workspace = useDesktopExpertWorkspace()!
+  return (
+    <div class="workbench-results relative flex size-full min-w-0 flex-col">
+      <WorkspaceNavigation
+        label="案例工作区页签"
+        tabs={props.filesOnly ? genericCaseTabs.slice(1) : genericCaseTabs}
+        active={props.active}
+        select={props.select}
+        expanded={workspace.expanded()}
+        setExpanded={(open) => {
+          workspace.setExpanded(open)
+          props.onExpanded?.(open)
+        }}
       />
+      <ExpertResultsContent>
+        <div class="min-h-0 flex-1 overflow-y-auto">
+          <Show when={props.active === "process"} fallback={props.files}>
+            {props.sessions}
+          </Show>
+        </div>
+      </ExpertResultsContent>
     </div>
   )
 }
@@ -449,10 +559,13 @@ function createCaseArtifactSource(baseUrl: string): DeepTradingArtifactSource {
 }
 
 function CaseHistoryFilePanel(props: {
+  embedded?: boolean
   open: boolean
   artifacts: DockApiCaseArtifact[]
   source: DeepTradingArtifactSource
-  onClose: () => void
+  selected?: DockApiCaseArtifact
+  select: (artifact: DockApiCaseArtifact | undefined) => void
+  onClose?: () => void
 }) {
   const desktop = createMediaQuery("(min-width: 768px)")
   const [layout, setLayout] = persisted(
@@ -460,7 +573,6 @@ function CaseHistoryFilePanel(props: {
     createStore({ width: CASE_FILE_PANEL_DEFAULT_WIDTH }),
   )
   const [state, setState] = createStore({
-    selected: undefined as DockApiCaseArtifact | undefined,
     dragging: false,
     startX: 0,
     startWidth: CASE_FILE_PANEL_DEFAULT_WIDTH,
@@ -473,7 +585,7 @@ function CaseHistoryFilePanel(props: {
   const availableWidth = () => panel?.parentElement?.getBoundingClientRect().width ?? window.innerWidth
   const maxWidth = () => caseFilePanelMaxWidth(availableWidth())
   const width = () => clampCaseFilePanelWidth(layout.width, maxWidth())
-  const filename = () => state.selected?.path.split("/").at(-1) ?? "文件"
+  const filename = () => props.selected?.path.split("/").at(-1) ?? "文件"
 
   const stopDrag = () => {
     if (!state.dragging) return
@@ -529,7 +641,7 @@ function CaseHistoryFilePanel(props: {
   }
 
   const download = () => {
-    const artifact = state.selected
+    const artifact = props.selected
     if (!artifact) return
     void props.source
       .download(artifact.path)
@@ -551,17 +663,19 @@ function CaseHistoryFilePanel(props: {
       aria-label="案例文件"
       aria-hidden={!props.open}
       inert={!props.open}
-      class="absolute inset-y-0 right-0 z-20 min-w-0 shrink-0 overflow-hidden bg-v2-background-bg-base md:relative"
+      class="min-w-0 shrink-0 overflow-hidden bg-v2-background-bg-base"
       classList={{
+        "size-full": props.embedded,
+        "absolute inset-y-0 right-0 z-20 md:relative": !props.embedded,
         "pointer-events-none": !props.open,
         "transition-[width] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] motion-reduce:transition-none":
-          !state.dragging,
+          !props.embedded && !state.dragging,
       }}
-      style={{ width: props.open ? (desktop() ? `${width()}px` : "100%") : "0px" }}
+      style={{ width: props.embedded ? undefined : props.open ? (desktop() ? `${width()}px` : "100%") : "0px" }}
     >
       <Show when={props.open}>
         <div class="relative flex size-full min-w-0 flex-col border-l border-v2-border-border-base bg-v2-background-bg-base shadow-[-8px_0_24px_rgba(30,45,75,0.05)] md:shadow-none">
-          <Show when={desktop()}>
+          <Show when={desktop() && !props.embedded}>
             <div
               role="separator"
               aria-label="调整文件栏宽度"
@@ -576,9 +690,10 @@ function CaseHistoryFilePanel(props: {
             />
           </Show>
 
+          <Show when={!props.embedded || props.selected}>
           <header class="flex h-10 shrink-0 items-center gap-2 border-b border-v2-border-border-base bg-v2-background-bg-layer-01 px-2">
             <Show
-              when={state.selected}
+              when={props.selected}
               fallback={
                 <div class="flex min-w-0 flex-1 items-center gap-2 px-2 text-[12px] font-medium text-v2-text-text-strong">
                   <Icon name="file-tree" class="size-4 text-v2-icon-icon-muted" />
@@ -593,7 +708,7 @@ function CaseHistoryFilePanel(props: {
                   type="button"
                   aria-label="返回文件列表"
                   class="flex size-5 shrink-0 items-center justify-center rounded-[4px] hover:bg-v2-overlay-simple-overlay-hover"
-                  onClick={() => setState("selected", undefined)}
+                  onClick={() => props.select(undefined)}
                 >
                   <Icon name="close-small" class="size-3" />
                 </button>
@@ -608,6 +723,7 @@ function CaseHistoryFilePanel(props: {
                 <Icon name="download" class="size-3.5" />
               </button>
             </Show>
+            <Show when={props.onClose}>
             <button
               type="button"
               aria-label="关闭文件栏"
@@ -616,11 +732,13 @@ function CaseHistoryFilePanel(props: {
             >
               <Icon name="close" class="size-4" />
             </button>
+            </Show>
           </header>
+          </Show>
 
           <div class="min-h-0 flex-1 overflow-hidden bg-v2-background-bg-base">
             <Show
-              when={state.selected}
+              when={props.selected}
               keyed
               fallback={
                 <Show
@@ -633,7 +751,7 @@ function CaseHistoryFilePanel(props: {
                         <button
                           type="button"
                           class="flex h-10 w-full min-w-0 items-center gap-2 rounded-[6px] px-2 text-left hover:bg-v2-overlay-simple-overlay-hover"
-                          onClick={() => setState("selected", artifact)}
+                          onClick={() => props.select(artifact)}
                         >
                           <Icon name="file-tree" class="size-4 shrink-0 text-v2-icon-icon-muted" />
                           <span class="min-w-0 flex-1 truncate text-[12px] text-v2-text-text-base">{artifact.path}</span>

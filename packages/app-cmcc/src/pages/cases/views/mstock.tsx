@@ -7,7 +7,6 @@ export default function MstockCase(props: DedicatedCaseProps) {
     <MstockSnapshotWorkbenchProvider snapshot={props.snapshot} artifactSource={props.artifactSource}>
       <DedicatedCaseLayout
         header={props.header}
-        persistKey="mstock-panels"
         label="多股对比"
         dagRows={3}
         left={<MstockSessionView />}
