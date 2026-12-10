@@ -15,6 +15,15 @@ describe("caseStatsOverride", () => {
     })
   })
 
+  test("overrides only the elapsed time for the third and fourth cases", () => {
+    expect(caseStatsOverride("c66bcd38-69c0-4474-a351-1729c5952ac1")).toEqual({
+      elapsedMs: 4_472_000, // 1小时14分钟32秒
+    })
+    expect(caseStatsOverride("d7a0a8f3-ac53-4011-909b-645beae97b3c")).toEqual({
+      elapsedMs: 4_263_000, // 1小时11分钟3秒
+    })
+  })
+
   test("leaves every other case untouched", () => {
     expect(caseStatsOverride("00000000-0000-0000-0000-000000000000")).toBeUndefined()
     expect(caseStatsOverride("")).toBeUndefined()
