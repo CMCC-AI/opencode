@@ -39,7 +39,7 @@
           }
         },
         "cmcc/flash": {
-          "name": "CMCC Flash",
+          "name": "Auto",
           "tool_call": true,
           "attachment": true,
           "modalities": {

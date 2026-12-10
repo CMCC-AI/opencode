@@ -30,6 +30,10 @@ export const CMCC_GATEWAY_MODEL_IDS = [
   "z-ai/glm-5.3",
 ]
 
+// The CMCC gateway tier aliases collapse into a single "Auto" entry in the UI:
+// only cmcc/flash (named "Auto" in the provider config) is exposed to users.
+export const CMCC_HIDDEN_TIER_MODEL_IDS = new Set(["cmcc/max", "cmcc/plus"])
+
 const CMCC_MODEL_ALLOWLIST = new Set(
   ["glm-5.2", ...CMCC_DEFAULT_MODEL_IDS, ...CMCC_GATEWAY_MODEL_IDS].map((id) => id.toLowerCase()),
 )

@@ -12,6 +12,7 @@ export type SelectableModel = {
 type ModelCategory = { id: string; name: string; icon: string }
 
 const MODEL_CATEGORIES: (ModelCategory & { pattern: RegExp })[] = [
+  { id: "auto", name: "Auto", icon: "brand", pattern: /(?:^|[/:\s])cmcc[-_/.\s](?:max|plus|flash)$/i },
   { id: "qwen", name: "Qwen", icon: "alibaba", pattern: /(?:^|[/:\s])qwen(?:\d|[-_.\s]|$)/i },
   { id: "deepseek", name: "DeepSeek", icon: "deepseek", pattern: /(?:^|[/:\s])deepseek(?:\d|[-_.\s]|$)/i },
   { id: "kimi", name: "Kimi", icon: "moonshotai", pattern: /(?:^|[/:\s])kimi(?:\d|[-_.\s]|$)/i },
