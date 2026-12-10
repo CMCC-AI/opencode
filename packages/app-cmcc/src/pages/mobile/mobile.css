@@ -363,3 +363,77 @@
 .di-mobile-research-tabs { display: flex; justify-content: center; gap: 8px; padding: 5px 10px; }
 .di-mobile-research-tabs button { min-height: 34px; padding: 0 14px; border-radius: 8px; font-size: 13px; }
 .di-mobile-research-tabs button[aria-pressed="true"] { background: #eef5ff; color: #194fb5; }
+
+/* Dark mode, keyed on the app-wide resolved color scheme (`<html data-color-scheme>`). */
+html[data-color-scheme="dark"] .di-mobile {
+  --mobile-ink: #e6eaef;
+  --mobile-muted: #9aa4b0;
+  --mobile-blue: #6ea8fe;
+  background: #0f1216;
+}
+
+html[data-color-scheme="dark"] .di-mobile button:focus-visible,
+html[data-color-scheme="dark"] .di-mobile a:focus-visible,
+html[data-color-scheme="dark"] .di-mobile select:focus-visible {
+  outline-color: #6ea8fe;
+}
+
+html[data-color-scheme="dark"] .di-mobile-header h1 { color: #e6eaef; }
+html[data-color-scheme="dark"] .di-mobile-header button img { filter: invert(0.92); }
+
+html[data-color-scheme="dark"] .di-mobile-assistant-trigger { color: #d4dbe3; }
+html[data-color-scheme="dark"] .di-mobile-assistant-trigger svg { color: #9aa4b0; }
+html[data-color-scheme="dark"] .di-mobile-assistant-menu small { color: #8b96a2; }
+
+html[data-color-scheme="dark"] .di-mobile-greeting h2 { color: #f0f4f8; }
+
+html[data-color-scheme="dark"] .cmcc-mobile-model [data-action="prompt-model"] { background: #21262d; }
+html[data-color-scheme="dark"] .cmcc-mobile-input-hint { color: #8b96a2; }
+
+html[data-color-scheme="dark"] .di-mobile .cmcc-mobile-input {
+  border-color: #2c333b;
+  background: #171c22;
+  box-shadow: 0 3px 6px rgb(0 0 0 / 40%), 0 1px 2px rgb(0 0 0 / 28%);
+}
+html[data-color-scheme="dark"] .di-mobile .cmcc-mobile-input:focus-within { border-color: #3d5a8a; }
+html[data-color-scheme="dark"] .di-mobile .cmcc-mobile-input [data-component="session-composer-text"] { color: #8b96a2; }
+
+html[data-color-scheme="dark"] .di-mobile-finance { background: #1a1f26; color: #d4dbe3; }
+html[data-color-scheme="dark"] .di-mobile-finance-modes > button,
+html[data-color-scheme="dark"] .di-mobile-finance-modes label {
+  background: #21262d;
+  box-shadow: inset 0 0 0 1px #2c333b, 0 4px 4px rgb(0 0 0 / 22%);
+}
+html[data-color-scheme="dark"] .di-mobile-finance-divider { background: #2c333b; }
+html[data-color-scheme="dark"] .di-mobile-finance-modes > button::before,
+html[data-color-scheme="dark"] .di-mobile-finance-modes label::before { background: #6ea8fe; }
+html[data-color-scheme="dark"] .di-mobile-finance-modes label::after { background: #778291; }
+html[data-color-scheme="dark"] .di-mobile-finance-items { box-shadow: inset 0 1px #2c333b; }
+html[data-color-scheme="dark"] .di-mobile-finance-items button { color: #9aa4b0; }
+html[data-color-scheme="dark"] .di-mobile-finance-items button[aria-pressed="true"] { background: #2b333d; color: #e6eaef; }
+
+html[data-color-scheme="dark"] .di-mobile-turn[data-speaker="user"] { background: #262d36; color: #cdd5de; }
+html[data-color-scheme="dark"] .di-mobile-process { color: #9aa4b0; }
+html[data-color-scheme="dark"] .di-mobile-process summary > [data-component="icon"] { color: #778291; }
+html[data-color-scheme="dark"] .di-mobile-process-list { border-left-color: #2c333b; }
+html[data-color-scheme="dark"] .di-mobile-attachment,
+html[data-color-scheme="dark"] .di-mobile-download { background: #1d2a3d; color: #8fb8e8; }
+html[data-color-scheme="dark"] .di-mobile-status { color: #9aa4b0; }
+
+html[data-color-scheme="dark"] .di-mobile-nav { background: #171c22; color: #e6eaef; }
+html[data-color-scheme="dark"] .di-mobile-nav::backdrop { background: rgb(0 0 0 / 55%); }
+html[data-color-scheme="dark"] .di-mobile-nav-brand button { color: #9aa4b0; }
+html[data-color-scheme="dark"] .di-mobile-nav h2 { color: #8b96a2; }
+html[data-color-scheme="dark"] .di-mobile-history-row.active,
+html[data-color-scheme="dark"] .di-mobile-history-row:hover { background: #21262d; }
+html[data-color-scheme="dark"] .di-mobile-history-title { color: #cdd5de; }
+html[data-color-scheme="dark"] .di-mobile-history-row time { color: #8b96a2; }
+html[data-color-scheme="dark"] .di-mobile-history-mark { background: #1c2c47; color: #7aa5e8; }
+html[data-color-scheme="dark"] .di-mobile-history-mark[data-product="深度研究"] { background: #262038; color: #a58ad4; }
+html[data-color-scheme="dark"] .di-mobile-history-mark[data-product="财经专家"] { background: #33251a; color: #d99a5b; }
+html[data-color-scheme="dark"] .di-mobile-history-mark[data-product="AI+推荐"] { background: #173125; color: #5cc79a; }
+html[data-color-scheme="dark"] .di-mobile-history-mark[data-product="拍照即懂"] { --icon-base: #e0b545; background: #33290f; color: var(--icon-base); }
+html[data-color-scheme="dark"] .di-mobile-history-delete { color: #8b96a2; }
+html[data-color-scheme="dark"] .di-mobile-history-status { color: #8b96a2; }
+
+html[data-color-scheme="dark"] .di-mobile-research-tabs button[aria-pressed="true"] { background: #1d2b45; color: #8db4f8; }
