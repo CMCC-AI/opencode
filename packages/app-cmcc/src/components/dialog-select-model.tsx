@@ -1,12 +1,13 @@
-import { Popover as Kobalte } from "@kobalte/core/popover"
 import { Component, ComponentProps, createMemo, JSX, Show, ValidComponent } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useLocal } from "@/context/local"
 import { useDialog } from "@opencode-ai/ui/context/dialog"
+import { DropdownMenu } from "@opencode-ai/ui/dropdown-menu"
 import { Tag } from "@opencode-ai/ui/tag"
 import { Dialog } from "@opencode-ai/ui/dialog"
 import { List } from "@opencode-ai/ui/list"
 import { useLanguage } from "@/context/language"
+import { ModelCascadeMenu } from "./model-cascade-menu"
 import { modelSelectorCategory, modelSelectorItems, modelSelectorKey } from "./model-selector"
 import { ModelSelectorIcon } from "./model-selector-icon"
 
@@ -74,7 +75,7 @@ const ModelList: Component<{
   )
 }
 
-type ModelSelectorTriggerProps = Omit<ComponentProps<typeof Kobalte.Trigger>, "as" | "ref">
+type ModelSelectorTriggerProps = Omit<ComponentProps<typeof DropdownMenu.Trigger>, "as" | "ref">
 type Dismiss = "escape" | "outside" | "select"
 
 export function ModelSelectorPopover(props: {
@@ -85,6 +86,7 @@ export function ModelSelectorPopover(props: {
   triggerProps?: ModelSelectorTriggerProps
   onClose?: (cause: "escape" | "select") => void
 }) {
+  const model = props.model ?? useLocal().model
   const [store, setStore] = createStore<{
     open: boolean
     dismiss: Dismiss | null
@@ -92,15 +94,11 @@ export function ModelSelectorPopover(props: {
     open: false,
     dismiss: null,
   })
-  const close = (dismiss: Dismiss) => {
-    setStore("dismiss", dismiss)
-    setStore("open", false)
-  }
 
   const language = useLanguage()
 
   return (
-    <Kobalte
+    <DropdownMenu
       open={store.open}
       onOpenChange={(next) => {
         if (next) setStore("dismiss", null)
@@ -110,34 +108,39 @@ export function ModelSelectorPopover(props: {
       placement="top-start"
       gutter={4}
     >
-      <Kobalte.Trigger as={props.triggerAs ?? "div"} {...props.triggerProps}>
+      <DropdownMenu.Trigger as={props.triggerAs ?? "div"} {...props.triggerProps}>
         {props.children}
-      </Kobalte.Trigger>
-      <Kobalte.Portal>
-        <Kobalte.Content
-          class="w-72 h-80 flex flex-col p-2 rounded-md border border-border-base bg-surface-raised-stronger-non-alpha shadow-md z-50 outline-none overflow-hidden"
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          class="home-model-menu"
+          aria-label={language.t("dialog.model.select.title")}
           onEscapeKeyDown={(event) => {
-            close("escape")
+            setStore("dismiss", "escape")
+            setStore("open", false)
             event.preventDefault()
             event.stopPropagation()
           }}
-          onPointerDownOutside={() => close("outside")}
-          onFocusOutside={() => close("outside")}
+          onPointerDownOutside={() => setStore("dismiss", "outside")}
+          onFocusOutside={() => setStore("dismiss", "outside")}
           onCloseAutoFocus={(event) => {
+            event.preventDefault()
             const dismiss = store.dismiss
-            if (dismiss === "outside") event.preventDefault()
-            if (dismiss === "escape" || dismiss === "select") {
-              event.preventDefault()
-              props.onClose?.(dismiss)
-            }
+            if (dismiss === "escape" || dismiss === "select") props.onClose?.(dismiss)
             setStore("dismiss", null)
           }}
         >
-          <Kobalte.Title class="sr-only">{language.t("dialog.model.select.title")}</Kobalte.Title>
-          <ModelList provider={props.provider} model={props.model} onSelect={() => close("select")} class="p-1" />
-        </Kobalte.Content>
-      </Kobalte.Portal>
-    </Kobalte>
+          <ModelCascadeMenu
+            model={model}
+            provider={props.provider}
+            onSelected={() => {
+              setStore("dismiss", "select")
+              setStore("open", false)
+            }}
+          />
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu>
   )
 }
 
