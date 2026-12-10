@@ -1,7 +1,8 @@
 import { For, createMemo, createUniqueId, onCleanup, onMount } from "solid-js"
 import { createStore } from "solid-js/store"
+import { Dynamic } from "solid-js/web"
 import { AgentAvatar } from "../deeptrading/deeptrading-session-view"
-import type { AgentNodeStatus, AgentNodeView } from "./model"
+import type { AgentDisplayMember, AgentNodeStatus } from "./model"
 import { serialDagEdgePath, serialDagRows } from "./serial-dag-layout"
 import "./serial-agent-dag.css"
 
@@ -10,15 +11,16 @@ export function SerialAgentDag(props: {
   label: string
   order: readonly string[]
   edges: readonly (readonly [string, string])[]
-  nodes: readonly AgentNodeView[]
-  selectedAgentId: string
-  onSelect: (agentId: string) => void
+  nodes: readonly (AgentDisplayMember & { status?: AgentNodeStatus })[]
+  selectedAgentId?: string
+  onSelect?: (agentId: string) => void
   avatar: (agentId: string) => string | undefined
-  isEdgeActive: (source: AgentNodeStatus | undefined, target: AgentNodeStatus | undefined) => boolean
+  isEdgeActive?: (source: AgentNodeStatus | undefined, target: AgentNodeStatus | undefined) => boolean
 }) {
   let surface: HTMLDivElement | undefined
-  const elements = new Map<string, HTMLButtonElement>()
+  const elements = new Map<string, HTMLElement>()
   const rows = createMemo(() => serialDagRows(props.order, props.layout))
+  const layout = () => props.layout ?? "folded"
   const columns = createMemo(() => Math.max(1, ...rows().map((row) => row.length)))
   const nodes = createMemo(() => new Map(props.nodes.map((node) => [node.id, node])))
   const [geometry, setGeometry] = createStore({
@@ -28,7 +30,7 @@ export function SerialAgentDag(props: {
   })
   const id = createUniqueId()
   const active = (source: string, target: string) =>
-    props.isEdgeActive(nodes().get(source)?.status, nodes().get(target)?.status)
+    props.isEdgeActive?.(nodes().get(source)?.status, nodes().get(target)?.status) ?? true
 
   onMount(() => {
     let frame: number | undefined
@@ -50,7 +52,7 @@ export function SerialAgentDag(props: {
               key: `${source}->${target}`,
               source,
               target,
-              d: serialDagEdgePath(from.getBoundingClientRect(), to.getBoundingClientRect(), bounds, props.layout),
+              d: serialDagEdgePath(from.getBoundingClientRect(), to.getBoundingClientRect(), bounds, layout()),
             },
           ]
         }),
@@ -76,7 +78,8 @@ export function SerialAgentDag(props: {
       aria-label={props.label}
       class="serial-agent-dag deeptrading-scrollbar bg-white"
       data-serial-dag
-      data-layout={props.layout ?? "folded"}
+      data-layout={layout()}
+      data-static={props.onSelect ? undefined : ""}
       data-columns={columns()}
       style={{
         "--serial-node-width": `calc((100% - ${(columns() - 1) * 12}px) / ${columns()})`,
@@ -133,27 +136,30 @@ export function SerialAgentDag(props: {
         >
           <For each={rows()}>
             {(row, index) => (
-              <div class="serial-dag-row" data-reversed={props.layout !== "vertical" && index() === 1 ? "" : undefined}>
+              <div class="serial-dag-row" data-reversed={layout() === "folded" && index() === 1 ? "" : undefined}>
                 <For each={row}>
                   {(agentId) => {
                     const node = createMemo(() => nodes().get(agentId))
                     return (
-                      <button
-                        type="button"
+                      <Dynamic
+                        component={props.onSelect ? "button" : "div"}
+                        type={props.onSelect ? "button" : undefined}
                         class="serial-dag-node"
                         data-agent-id={agentId}
-                        data-status={node()?.status ?? "waiting"}
+                        data-status={props.onSelect ? (node()?.status ?? "waiting") : undefined}
                         data-selected={props.selectedAgentId === agentId ? "" : undefined}
                         title={`${node()?.profession ?? agentId} · ${node()?.name ?? agentId}`}
-                        ref={(element) => elements.set(agentId, element)}
-                        onClick={() => props.onSelect(agentId)}
+                        ref={(element: HTMLElement) => {
+                          elements.set(agentId, element)
+                        }}
+                        onClick={props.onSelect ? () => props.onSelect?.(agentId) : undefined}
                       >
                         <AgentAvatar src={props.avatar(agentId)} name={node()?.name ?? "?"} size="compact" />
                         <span class="serial-dag-label">
                           <strong>{node()?.profession ?? agentId}</strong>
                           <small>{node()?.name ?? ""}</small>
                         </span>
-                      </button>
+                      </Dynamic>
                     )
                   }}
                 </For>

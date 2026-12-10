@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { isGeneralConversation, generalChatReplyStarts, generalChatSpeaker } from "./general-chat"
+import { canUseGeneralConversation, isGeneralConversation, generalChatReplyStarts, generalChatSpeaker } from "./general-chat"
 
 test("only decorates bound general root conversations", () => {
   for (const agent of ["build", "plan", undefined]) {
@@ -40,6 +40,16 @@ test("does not decorate dedicated agents, child sessions, unknown bindings or kn
     }),
   ).toBe(false)
   expect(isGeneralConversation({ session: { agent: "build" }, agentType: "deepinsight", dedicated: true })).toBe(false)
+})
+
+test("can reserve general conversation geometry without classifying an unfinished history load", () => {
+  const input = { session: { agent: "build" }, dedicated: false }
+  expect(canUseGeneralConversation(input)).toBe(true)
+  expect(isGeneralConversation(input)).toBe(false)
+  expect(canUseGeneralConversation({ ...input, agentType: "knowledge" })).toBe(false)
+  expect(canUseGeneralConversation({ ...input, initialAgent: "deeptrading/deeptrading-quick" })).toBe(false)
+  expect(canUseGeneralConversation({ ...input, session: { ...input.session, parentID: "parent" } })).toBe(false)
+  expect(canUseGeneralConversation({ ...input, dedicated: true })).toBe(false)
 })
 
 test("assistant avatars appear once per reply, including thinking, retry and failure", () => {

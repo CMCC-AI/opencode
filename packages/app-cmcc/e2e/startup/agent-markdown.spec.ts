@@ -9,6 +9,7 @@ import { setupHomePage, homeDirectory } from "./home-fixture"
 import { fixture } from "../smoke/session-timeline.fixture"
 import { mockOpenCodeServer } from "../utils/mock-server"
 import { expectTeamPanelResize, expectTeamStatIcons, expectTeamSurfaceColors } from "../utils/workbench-surfaces"
+import { expectWorkspaceDrag } from "../utils/workspace-resize"
 import { previewFiles } from "./preview-files.fixture"
 import { htmlReportFixture, htmlReportPreview, serveReportRuntime } from "./html-report.fixture"
 
@@ -284,6 +285,64 @@ test("uses one background for the DeepGeo conversation and prompt dock", async (
   await expect(conversation).toHaveCSS("background-color", "rgb(255, 255, 255)")
   await expect(dock).toHaveCSS("background-color", "rgb(255, 255, 255)")
   await expect(strip).toHaveCSS("background-color", "rgb(255, 255, 255)")
+  expect(data.errors).toEqual([])
+})
+
+test("desktop deep workbench collapses around the same editor and renders the real DAG without details", async ({ page, baseURL }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const data = await prepare(page, teams.find((team) => team.id === "deepinsight")!)
+  await page.goto(`/server/${base64Encode(baseURL!)}/session/${data.root.id}`)
+  const panel = page.locator('[data-session-workspace="expert"]')
+  const selected = panel.locator("[data-workspace-tab][data-selected]")
+  await expect(panel).toHaveAttribute("data-collapsed", "")
+  await expect(panel.locator("[data-workspace-tab]")).toHaveText(["分析团队", "文件", "文字报告", "可视化报告"])
+  await expect(selected).toHaveCount(0)
+  await expect(panel.locator("[data-workbench-team-panel]")).toHaveCount(0)
+  await expect(page.locator("[data-workbench-conversation-content]")).toHaveCSS("width", "800px")
+  await expect(page.locator('[data-component="session-prompt-dock"]')).toHaveCSS("width", "800px")
+  await expect(page.locator("[data-workbench-agent-strip] button").nth(1)).toBeVisible()
+  const composer = page.locator('[data-component="session-composer"]')
+  await expect(composer).not.toHaveAttribute("data-expanded", "")
+  await expect(composer).toHaveCSS("height", "50px")
+  await composer.screenshot({ path: info.outputPath("deep-composer-compact.png") })
+  const editor = composer.getByRole("textbox")
+  await editor.click()
+  await expect(composer).toHaveAttribute("data-expanded", "")
+  await expect(composer).toHaveCSS("height", "118px")
+  await composer.screenshot({ path: info.outputPath("deep-composer-expanded.png") })
+  await editor.fill("保留后续问题")
+  const original = await editor.elementHandle()
+  const collapsed = (await panel.boundingBox())!
+  expect(collapsed.width).toBe(180)
+  await page.screenshot({ path: info.outputPath("deep-workspace-collapsed.png") })
+  await panel.getByRole("button", { name: "分析团队", exact: true }).click()
+  await expect(selected).toHaveAttribute("data-workspace-tab", "team")
+  await expect(composer).not.toHaveAttribute("data-expanded", "")
+  await expect(composer).toHaveCSS("height", "50px")
+  await expect(panel.locator("section[aria-label$='DAG'] button[data-status='completed']").first()).toBeVisible()
+  await expect(panel.getByText("详情信息", { exact: true })).toHaveCount(0)
+  await expect(panel.getByRole("separator", { name: "调整图谱和详情高度" })).toHaveCount(0)
+  expect((await panel.boundingBox())!.width).toBeGreaterThan(440)
+  await expectWorkspaceDrag(page, panel)
+  await page.screenshot({ path: info.outputPath("deep-workspace-expanded.png") })
+  await panel.getByRole("button", { name: "文字报告", exact: true }).click()
+  await expect(selected).toHaveAttribute("data-workspace-tab", "text")
+  await expect(panel.getByRole("button", { name: "下载", exact: true })).toBeVisible()
+  await panel.getByRole("button", { name: "收起工作区" }).click()
+  await expect(panel).toHaveAttribute("data-collapsed", "")
+  await expect(selected).toHaveCount(0)
+  await expect(panel.getByRole("button", { name: "文字报告", exact: true })).toBeFocused()
+  await expect(editor).toHaveText("保留后续问题")
+  expect(await original!.evaluate((node) => node.isConnected)).toBe(true)
+  await page.reload()
+  await expect(panel).toHaveAttribute("data-collapsed", "")
+  await page.setViewportSize({ width: 1024, height: 900 })
+  const conversation = page.locator("[data-expert-workspace-conversation]")
+  await expect.poll(async () => {
+    const left = await conversation.boundingBox()
+    const right = await panel.boundingBox()
+    return !!(left && right && left.x + left.width <= right.x)
+  }).toBe(true)
   expect(data.errors).toEqual([])
 })
 
@@ -769,9 +828,9 @@ for (const width of [1440, 390]) {
       const readyMs = performance.now() - started
       await expect(strip.locator("../..")).toHaveCSS("background-color", "rgb(252, 252, 253)")
       if (process.env.CMCC_CARD_BASELINE !== "1") {
-        await expect(response).toHaveCSS("border-radius", "20px")
-        await expect(strip).toHaveCSS("border-radius", "20px")
-        await expect(strip.getByRole("button").first()).toHaveCSS("border-radius", "12px")
+        await expect(response).toHaveCSS("border-radius", width >= 768 ? "0px" : "20px")
+        await expect(strip.getByRole("button").first()).toHaveCSS("border-radius", width >= 768 ? "999px" : "12px")
+        if (width < 768) await expect(strip).toHaveCSS("border-radius", "20px")
         await expectCardGeometryUnchanged(page)
       }
       await expect
@@ -781,11 +840,12 @@ for (const width of [1440, 390]) {
         .toBe(true)
       await page.screenshot({ path: info.outputPath("rounded-workbench.png") })
       if (width < 760) await page.getByRole("tab", { name: "分析结果", exact: true }).click()
+      if (width >= 768) await page.getByRole("button", { name: "分析团队", exact: true }).click()
       const stats = page.locator('section[aria-label$="统计"]')
       const panel = page.locator('section[aria-label$="统计"] + div')
       const dag = page.locator('section[aria-label$="DAG"]')
       const results = page.locator(".workbench-results")
-      await expect(results).toHaveCSS("background-color", "rgb(252, 252, 253)")
+      await expect(results).toHaveCSS("background-color", width >= 768 ? "rgb(255, 255, 255)" : "rgb(252, 252, 253)")
       const body = results.locator(":scope > nav + div")
       await expect(body).toHaveCSS("padding-bottom", "0px")
       const area = (await results.boundingBox())!
@@ -799,10 +859,10 @@ for (const width of [1440, 390]) {
         )
         .toBe(true)
       if (process.env.CMCC_CARD_BASELINE !== "1") {
-        await expectTeamSurfaceColors(page)
-        await expectTeamStatIcons(page)
-        await expect(stats.locator(":scope > div").first()).toHaveCSS("border-radius", "16px")
-        await expect(panel).toHaveCSS("border-radius", "20px")
+        if (width < 768) await expectTeamSurfaceColors(page)
+        await expectTeamStatIcons(page, width >= 768 ? "50px" : "64px")
+        await expect(stats.locator(":scope > div").first()).toHaveCSS("border-radius", width >= 768 ? "6px" : "16px")
+        await expect(panel).toHaveCSS("border-radius", width >= 768 ? "0px" : "20px")
         await expectCardGeometryUnchanged(page)
       }
       const result = {
@@ -833,7 +893,7 @@ for (const width of [1440, 390]) {
       console.log(`CARD_METRICS ${JSON.stringify(result)}`)
       await info.attach("card-metrics", { body: JSON.stringify(result, null, 2), contentType: "application/json" })
       await page.screenshot({ path: info.outputPath("rounded-team.png") })
-      await expectTeamPanelResize(page)
+      if (width < 768) await expectTeamPanelResize(page)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
       expect(data.errors).toEqual([])
     })

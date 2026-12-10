@@ -9,7 +9,6 @@ export default function ScienceCase(props: DedicatedCaseProps) {
     <AiScienceSnapshotWorkbenchProvider snapshot={props.snapshot} artifactSource={props.artifactSource}>
       <DedicatedCaseLayout
         header={props.header}
-        persistKey="ai-for-science-panels"
         label="AI for Science"
         dagRows={AI_SCIENCE_DAG_LEVELS.length}
         left={<AiScienceSessionView />}

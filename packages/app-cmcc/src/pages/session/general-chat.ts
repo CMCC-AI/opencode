@@ -1,15 +1,21 @@
 import type { Session } from "@opencode-ai/sdk/v2"
 
-export function isGeneralConversation(input: {
+type GeneralConversationInput = {
   session?: Pick<Session, "parentID" | "agent">
   agentType?: string
   initialAgent?: string
   dedicated: boolean
-}) {
-  if (!input.session || input.session.parentID || input.dedicated) return false
+}
+
+export function canUseGeneralConversation(input: GeneralConversationInput) {
+  if (input.session?.parentID || input.dedicated) return false
   const type = input.agentType?.trim().toLowerCase()
-  if (type !== "lingxi" && type !== "deepinsight") return false
-  return [input.session.agent, input.initialAgent].every((agent) => !agent || agent === "build" || agent === "plan")
+  if (type !== undefined && type !== "lingxi" && type !== "deepinsight") return false
+  return [input.session?.agent, input.initialAgent].every((agent) => !agent || agent === "build" || agent === "plan")
+}
+
+export function isGeneralConversation(input: GeneralConversationInput) {
+  return !!input.session && !!input.agentType && canUseGeneralConversation(input)
 }
 
 export function generalChatSpeaker(row: { _tag: string }) {

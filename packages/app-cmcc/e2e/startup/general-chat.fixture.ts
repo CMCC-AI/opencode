@@ -5,7 +5,7 @@ import { mockOpenCodeServer } from "../utils/mock-server"
 
 export async function setupGeneralChat(
   page: Page,
-  options: { agentType?: string; agent?: string; parentID?: string; running?: boolean; turns?: number } = {},
+  options: { agentType?: string; agent?: string; parentID?: string; running?: boolean; turns?: number; artifactDirectory?: string } = {},
 ) {
   await setupHomePage(page)
   const session = {
@@ -16,6 +16,7 @@ export async function setupGeneralChat(
     title: "整理研究材料与分析步骤",
     agent: options.agent ?? "build",
     parentID: options.parentID,
+    metadata: options.artifactDirectory ? { cmccArtifactDirectory: options.artifactDirectory } : undefined,
     version: "v2",
     time: { created: 1000, updated: 3000 },
   }

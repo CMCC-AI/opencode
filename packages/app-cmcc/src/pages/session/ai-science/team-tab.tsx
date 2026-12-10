@@ -1,18 +1,14 @@
 import { Icon } from "@opencode-ai/ui/icon"
+import { LayeredAgentDag } from "../agent-workbench/layered-agent-dag"
+import { aiScienceDag } from "../agent-workbench/layered-dag-presets"
 import { WorkbenchStatCard } from "../agent-workbench/stat-card"
 import { WorkbenchTeamPanel } from "../agent-workbench/team-panel"
-import { For, Match, Show, Switch, createMemo, createSignal, onCleanup, onMount } from "solid-js"
-import type { AgentNodeStatus } from "../agent-workbench/model"
-import { AgentAvatar, StatusBadge } from "../deeptrading/deeptrading-session-view"
-import { AI_SCIENCE_DAG_EDGES, AI_SCIENCE_DAG_LEVELS, aiScienceAvatar } from "./config"
-import { isAiScienceDagEdgeActive } from "./data"
+import { For, Match, Show, Switch, createMemo } from "solid-js"
+import { StatusBadge } from "../deeptrading/deeptrading-session-view"
 import { useAiScienceWorkbench } from "./workbench-context"
 
 export function AiScienceTeamTab() {
   const context = useAiScienceWorkbench()
-  const nodes = createMemo(() => new Map(context.workbench().agents.map((agent) => [agent.id, agent])))
-  let dagContainer: HTMLDivElement | undefined
-  const dagNodes = new Map<string, HTMLButtonElement>()
   const stats = createMemo(() => {
     const tokenCount = context.workbench().stats.tokenCount
     const artifactCount = context.workbench().artifacts.length
@@ -48,59 +44,14 @@ export function AiScienceTeamTab() {
 
       <WorkbenchTeamPanel
         replaying={context.replay.isReplaying()}
-        dagMinHeight={AI_SCIENCE_DAG_LEVELS.length * 42}
+        dagMinHeight={aiScienceDag.minHeight}
         dag={
-          <section aria-label="AI for Science DAG" class="min-h-0 overflow-hidden bg-white px-3 py-1">
-            <div ref={dagContainer} class="relative mx-auto h-full w-full max-w-[900px]">
-              <DagConnections
-                getContainer={() => dagContainer}
-                getNode={(agentId) => dagNodes.get(agentId)}
-                nodes={nodes()}
-              />
-              <div
-                class="relative z-10 grid h-full min-h-0"
-                style={{ "grid-template-rows": `repeat(${AI_SCIENCE_DAG_LEVELS.length}, minmax(0, 1fr))` }}
-              >
-                <For each={AI_SCIENCE_DAG_LEVELS}>
-                  {(level) => (
-                    <div
-                      class="grid min-h-0 items-center gap-2"
-                      style={{ "grid-template-columns": `repeat(${level.length}, minmax(0, 1fr))` }}
-                    >
-                      <For each={level}>
-                        {(agentId) => {
-                          const node = createMemo(() => nodes().get(agentId))
-                          const upstream = AI_SCIENCE_DAG_EDGES.filter((edge) => edge[1] === agentId).length
-                          return (
-                            <button
-                              type="button"
-                              data-status={node()?.status ?? "waiting"}
-                              data-selected={context.selectedAgentId() === agentId ? "" : undefined}
-                              class="relative mx-auto flex h-[clamp(28px,76%,40px)] w-full max-w-[154px] min-w-0 items-center gap-1.5 rounded-full border border-[#cfdaee] bg-white px-1 py-0.5 text-left shadow-[0_2px_8px_rgba(45,68,112,0.06)] transition hover:border-[#8fa9df] hover:shadow-[0_4px_12px_rgba(45,68,112,0.10)] data-[selected]:border-[#6687d6] data-[selected]:bg-[#f1f5ff] data-[selected]:shadow-[0_0_0_2px_rgba(82,113,183,0.12)] data-[status=completed]:border-[#a9d8c2] data-[status=failed]:border-[#e6aaaa] data-[status=running]:border-[#91abe2]"
-                              title={`${node()?.profession ?? agentId} · ${node()?.name ?? agentId}${upstream ? ` · ${upstream} 个上游节点` : ""}`}
-                              ref={(element) => dagNodes.set(agentId, element)}
-                              onClick={() => context.selectAgent(agentId)}
-                            >
-                              <AgentAvatar src={aiScienceAvatar(agentId)} name={node()?.name ?? "?"} size="compact" />
-                              <span class="min-w-0 flex-1">
-                                <strong class="block truncate text-[10px] font-semibold leading-4 text-[#303746]">
-                                  {node()?.profession ?? "等待会话"}
-                                </strong>
-                                <small class="block truncate text-[9px] leading-3 text-[#8992a3]">
-                                  {node()?.name ?? agentId}
-                                </small>
-                              </span>
-                            </button>
-                          )
-                        }}
-                      </For>
-                    </div>
-                  )}
-                </For>
-              </div>
-            </div>
-          </section>
-
+          <LayeredAgentDag
+            definition={aiScienceDag}
+            nodes={context.workbench().agents}
+            selectedAgentId={context.selectedAgentId()}
+            onSelect={context.selectAgent}
+          />
         }
         progress={
           <section class="flex shrink-0 items-center gap-3 border-y border-[#e2e7f0] bg-[#fbfcff] px-4 py-2.5">
@@ -170,129 +121,6 @@ function DetailEmpty(props: { children: string }) {
       {props.children}
     </div>
   )
-}
-
-const DAG_VIEWBOX_WIDTH = 1_000
-const DAG_VIEWBOX_HEIGHT = 1_100
-
-type DagPath = { key: string; d: string }
-
-function DagConnections(props: {
-  getContainer: () => HTMLDivElement | undefined
-  getNode: (agentId: string) => HTMLButtonElement | undefined
-  nodes: ReadonlyMap<string, { status: AgentNodeStatus }>
-}) {
-  const [paths, setPaths] = createSignal<DagPath[]>([])
-  const activePaths = createMemo(() => {
-    const keys = new Set(
-      AI_SCIENCE_DAG_EDGES.filter(([source, target]) =>
-        isAiScienceDagEdgeActive(props.nodes.get(source)?.status, props.nodes.get(target)?.status),
-      ).map(([source, target]) => edgeKey(source, target)),
-    )
-    return paths().filter((path) => keys.has(path.key))
-  })
-
-  onMount(() => {
-    let disposed = false
-    const update = () => {
-      const container = props.getContainer()
-      if (!container) return
-      const containerRect = container.getBoundingClientRect()
-      setPaths(
-        AI_SCIENCE_DAG_EDGES.flatMap(([sourceId, targetId]) => {
-          const source = props.getNode(sourceId)
-          const target = props.getNode(targetId)
-          if (!source || !target || containerRect.width === 0 || containerRect.height === 0) return []
-          return [{ key: edgeKey(sourceId, targetId), d: edgePath(source, target, containerRect) }]
-        }),
-      )
-    }
-    const schedule = () => queueMicrotask(() => !disposed && update())
-    schedule()
-    if (typeof ResizeObserver === "undefined") return
-    const observer = new ResizeObserver(schedule)
-    const container = props.getContainer()
-    if (container) observer.observe(container)
-    for (const agentId of AI_SCIENCE_DAG_LEVELS.flat()) {
-      const node = props.getNode(agentId)
-      if (node) observer.observe(node)
-    }
-    onCleanup(() => {
-      disposed = true
-      observer.disconnect()
-    })
-  })
-
-  return (
-    <svg
-      aria-hidden="true"
-      class="pointer-events-none absolute inset-0 z-0 size-full"
-      viewBox={`0 0 ${DAG_VIEWBOX_WIDTH} ${DAG_VIEWBOX_HEIGHT}`}
-      preserveAspectRatio="none"
-    >
-      <g
-        fill="none"
-        stroke="#c5ccd8"
-        stroke-width="1.2"
-        stroke-dasharray="5 4"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        vector-effect="non-scaling-stroke"
-      >
-        <For each={paths()}>{(path) => <path d={path.d} />}</For>
-      </g>
-      <g
-        fill="none"
-        stroke="#4f7df3"
-        stroke-width="1.5"
-        stroke-dasharray="5 4"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        vector-effect="non-scaling-stroke"
-      >
-        <For each={activePaths()}>{(path) => <path d={path.d} />}</For>
-      </g>
-    </svg>
-  )
-}
-
-function edgeKey(sourceId: string, targetId: string) {
-  return `${sourceId}->${targetId}`
-}
-
-function edgePath(source: HTMLButtonElement, target: HTMLButtonElement, container: DOMRect) {
-  const sourceRect = source.getBoundingClientRect()
-  const targetRect = target.getBoundingClientRect()
-  const sourceCenterY = sourceRect.top + sourceRect.height / 2
-  const targetCenterY = targetRect.top + targetRect.height / 2
-  if (Math.abs(sourceCenterY - targetCenterY) < Math.max(sourceRect.height, targetRect.height)) {
-    const forward = targetRect.left > sourceRect.left
-    const sourcePoint = toPoint(forward ? sourceRect.right : sourceRect.left, sourceCenterY, container)
-    const targetPoint = toPoint(forward ? targetRect.left : targetRect.right, targetCenterY, container)
-    return `M ${sourcePoint.x} ${sourcePoint.y} H ${targetPoint.x}`
-  }
-
-  const sourcePoint = toPoint(sourceRect.left + sourceRect.width / 2, sourceRect.bottom, container)
-  const targetPoint = toPoint(targetRect.left + targetRect.width / 2, targetRect.top, container)
-  if (sourcePoint.x === targetPoint.x) return `M ${sourcePoint.x} ${sourcePoint.y} V ${targetPoint.y}`
-  const middleY = (sourcePoint.y + targetPoint.y) / 2
-  const direction = targetPoint.x > sourcePoint.x ? 1 : -1
-  const radius = Math.min(10, Math.abs(targetPoint.x - sourcePoint.x) / 2, Math.abs(targetPoint.y - sourcePoint.y) / 4)
-  return [
-    `M ${sourcePoint.x} ${sourcePoint.y}`,
-    `V ${middleY - radius}`,
-    `Q ${sourcePoint.x} ${middleY} ${sourcePoint.x + direction * radius} ${middleY}`,
-    `H ${targetPoint.x - direction * radius}`,
-    `Q ${targetPoint.x} ${middleY} ${targetPoint.x} ${middleY + radius}`,
-    `V ${targetPoint.y}`,
-  ].join(" ")
-}
-
-function toPoint(x: number, y: number, container: DOMRect) {
-  return {
-    x: ((x - container.left) / container.width) * DAG_VIEWBOX_WIDTH,
-    y: ((y - container.top) / container.height) * DAG_VIEWBOX_HEIGHT,
-  }
 }
 
 function formatElapsed(milliseconds: number) {

@@ -100,6 +100,7 @@ async function setup(page: Page, olderPairs = 0) {
   })
   return {
     calls,
+    sessions,
     complete: () => {
       items = items.map((item) => (item.status === "running" ? { ...item, status: "completed" } : item))
     },
@@ -144,12 +145,20 @@ test("PC sidebar appends merged history in batches of 64 without moving the scro
 
   const bottom = await list.evaluate((el) => el.scrollTop)
   const oldest = row(page, "旧对话 #69")
+  const oldestSession = fixture.sessions.at(-1)!
+  const detailPath = /\/session\/ses_old_69(\?|$)/
+  await page.route(detailPath, (route) => route.fulfill({
+    json: { ...oldestSession, time: { ...oldestSession.time, updated: Date.now() } },
+  }))
   await expect(oldest.getByText("深度研究", { exact: true })).toBeVisible()
+  const detail = page.waitForResponse((response) => detailPath.test(response.url()))
   await oldest.getByRole("button").first().click()
+  await detail
   await expect(page).toHaveURL(/\/session\/ses_old_69$/)
   await expect(page.getByRole("heading", { name: "旧对话 #69" })).toBeVisible()
   await expect(oldest.getByText("深度研究", { exact: true })).toBeVisible()
   await expect(rows).toHaveCount(149)
+  await expect(older).toHaveText(expected)
   await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeCloseTo(bottom, 0)
   // A profile refresh replaces the user/workspace objects, not their identity.
   const profile = page.waitForResponse((res) => new URL(res.url()).pathname === "/api/user/profile")

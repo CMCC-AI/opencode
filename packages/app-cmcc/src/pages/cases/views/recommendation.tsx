@@ -9,7 +9,6 @@ export default function RecommendationCase(props: DedicatedCaseProps) {
     <ShoppersSnapshotWorkbenchProvider snapshot={props.snapshot} artifactSource={props.artifactSource}>
       <DedicatedCaseLayout
         header={props.header}
-        persistKey="shoppers-pro-panels"
         label="好买手"
         dagRows={SHOPPERS_DAG_LEVELS.length}
         left={<ShoppersSessionView />}

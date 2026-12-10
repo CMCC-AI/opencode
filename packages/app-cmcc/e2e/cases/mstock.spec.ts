@@ -246,6 +246,7 @@ for (const legacy of [false, true])
     const state = await prepare(page, legacy)
     const started = Date.now()
     await page.goto(`/server/${base64Encode(process.env.PLAYWRIGHT_BASE_URL!)}/session/${state.data.root.id}`)
+    await page.getByRole("button", { name: "分析团队", exact: true }).click()
     await expect(page.getByText("5 位", { exact: true })).toBeVisible()
     await expect(page.getByText("消耗 token", { exact: true }).locator("..").locator("strong")).toHaveText(
       String(state.data.transcripts.length * 33),
@@ -430,13 +431,15 @@ test("multi-stock snapshot shows four standard metric icons", async ({ page }, i
   await page.setViewportSize({ width: 1920, height: 1000 })
   await prepare(page)
   await page.goto("/cases/mstock")
-  await expectTeamStatIcons(page)
+  await page.getByRole("button", { name: "分析团队", exact: true }).click()
+  await expectTeamStatIcons(page, "50px")
   await page.locator("[data-workbench-stats]").screenshot({ path: info.outputPath("mstock-stat-icons.png") })
 })
 
 test("finance snapshot selects mstock UI and only offers playback", async ({ page }) => {
   const state = await prepare(page)
   await page.goto("/cases/mstock")
+  await page.getByRole("button", { name: "分析团队", exact: true }).click()
   await expect(page.getByText("5 位", { exact: true })).toBeVisible()
   await expect(page.getByText("报告篇幅", { exact: true }).locator("..").locator("strong")).toHaveText("10字")
   await expectVerticalDag(page)

@@ -161,10 +161,6 @@ function CmccSidebar() {
     const current = directory()
     if (!current) return [] as Session[]
     const history = dockApiHistorySessions(current, dockapi.state.sessions)
-      .map((session) => {
-        const loaded = sync().session.data.info[session.id]
-        return loaded ? { ...loaded, title: session.title, directory: current } : session
-      })
     const ids = new Set(history.map((session) => session.id))
     const knowledge = Object.values(sync().session.data.info)
       .filter((session): session is Session => !!session)
@@ -460,29 +456,40 @@ function CmccSidebar() {
               <span aria-hidden="true" class="text-[14px] font-normal leading-none">+</span>
             </button>
           </div>
-          <ResearchHistory sessions={conversations()} renderOpenCode={(session) => (
-            <CmccSessionRow
-              session={session()}
-              active={activeSession(session())}
-              running={sync().session.data.session_working(session().id)}
-              product={historyProduct(session())}
-              timeLabel={cmccHistoryTime(sessionUpdatedAt(session()))}
-              knowledgeName={
-                cmccKnowledgeNotebookForSession(knowledgeNotebooks(), session())?.name ??
-                cmccKnowledgeSessionReference(session())?.name
-              }
-              openSession={openSession}
-              deleteSession={(session) => setRemoval("session", session)}
-              publishCase={
-                cmccCasePublishingAllowed(
-                  dockapi.user?.casePublishAllowed,
-                  dockapi.sessions.findByOpenCodeId(session().id)?.agentType,
-                )
-                  ? publishCase
-                  : undefined
-              }
-            />
-          )} />
+          <ResearchHistory
+            sessions={conversations()}
+            renderOpenCode={(historySession) => {
+              // Use detail metadata for the row without changing the history timestamp.
+              const session = createMemo(() => {
+                const entry = historySession()
+                const loaded = sync().session.data.info[entry.id]
+                return loaded && loaded !== entry ? { ...loaded, title: entry.title, directory: entry.directory } : entry
+              })
+              return (
+                <CmccSessionRow
+                  session={session()}
+                  active={activeSession(session())}
+                  running={sync().session.data.session_working(session().id)}
+                  product={historyProduct(session())}
+                  timeLabel={cmccHistoryTime(sessionUpdatedAt(historySession()))}
+                  knowledgeName={
+                    cmccKnowledgeNotebookForSession(knowledgeNotebooks(), session())?.name ??
+                    cmccKnowledgeSessionReference(session())?.name
+                  }
+                  openSession={openSession}
+                  deleteSession={(session) => setRemoval("session", session)}
+                  publishCase={
+                    cmccCasePublishingAllowed(
+                      dockapi.user?.casePublishAllowed,
+                      dockapi.sessions.findByOpenCodeId(session().id)?.agentType,
+                    )
+                      ? publishCase
+                      : undefined
+                  }
+                />
+              )
+            }}
+          />
           <div class="cmcc-sidebar-footer mt-auto shrink-0 border-t px-3 py-2">
             <DropdownMenu gutter={8} placement="top-start">
               <DropdownMenu.Trigger aria-label={dockapi.user?.name || "账号菜单"} title={rail() ? dockapi.user?.name || "账号菜单" : undefined} class="cmcc-account-trigger flex h-9 w-full min-w-0 items-center gap-2 rounded-[8px] px-2 text-14-medium">

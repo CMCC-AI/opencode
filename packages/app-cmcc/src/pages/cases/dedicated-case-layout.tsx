@@ -3,7 +3,7 @@ import { Show, type JSX } from "solid-js"
 import { createStore } from "solid-js/store"
 import type { DockApiCaseSnapshot } from "@/context/dockapi"
 import type { DeepTradingArtifactSource } from "@/pages/session/deeptrading/workbench-context"
-import { DeepTradingSplitLayout } from "@/pages/session/deeptrading/split-layout"
+import { DesktopExpertWorkspace } from "@/pages/session/desktop-workspace"
 import "./dedicated-case.css"
 
 export type DedicatedCaseProps = {
@@ -16,7 +16,6 @@ export function DedicatedCaseLayout(props: {
   header: JSX.Element
   left: JSX.Element
   right: JSX.Element
-  persistKey?: string
   label?: string
   dagRows?: number
 }) {
@@ -65,11 +64,10 @@ export function DedicatedCaseLayout(props: {
             </div>
           }
         >
-          <DeepTradingSplitLayout
+          <DesktopExpertWorkspace
             left={props.left}
             right={results()}
-            persistKey={props.persistKey}
-            label={props.label}
+            label={props.label ? `${props.label} 分析结果` : "案例工作区"}
           />
         </Show>
       </div>

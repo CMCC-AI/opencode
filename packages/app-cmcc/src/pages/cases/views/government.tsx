@@ -9,7 +9,6 @@ export default function GovernmentCase(props: DedicatedCaseProps) {
     <ZhengqiSnapshotWorkbenchProvider snapshot={props.snapshot} artifactSource={props.artifactSource}>
       <DedicatedCaseLayout
         header={props.header}
-        persistKey="zhengqi-panels"
         label="DeepEngage"
         dagRows={ZHENGQI_DAG_LEVELS.length}
         left={<ZhengqiSessionView />}
