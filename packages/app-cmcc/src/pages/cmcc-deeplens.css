@@ -179,7 +179,7 @@
   .phone {
     position: absolute;
     z-index: 2;
-    top: 119px;
+    top: 100px;
     left: 50%;
     transform: translateX(-50%);
     width: 285px;
