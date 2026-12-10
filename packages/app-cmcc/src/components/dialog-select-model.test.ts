@@ -94,14 +94,19 @@ test("recognizes the configured Qwen, DeepSeek, Kimi and GLM model IDs", () => {
   ).toEqual(["Qwen", "DeepSeek", "Kimi", "GLM"])
 })
 
-test("groups Jiutian separately without moving other CMCC models", () => {
+test("groups Jiutian separately and CMCC gateway tiers under Auto", () => {
   const jiutian = { ...model("jiutian-cmcc", "jt236b"), name: "Jiutian-236B" }
   const cmcc = { ...model("jiutian-cmcc", "cmcc-flash"), name: "CMCC Flash" }
   expect(modelSelectorCategory(model("jiutian-cmcc", "jt236b")).id).toBe("jiutian")
   expect(modelSelectorCategory({ ...model("gateway", "deployment-1"), name: "Jiutian-236B" }).id).toBe("jiutian")
+  expect(["cmcc/max", "cmcc/plus", "cmcc/flash"].map((id) => modelSelectorCategory(model("cmcc", id)).id)).toEqual([
+    "auto",
+    "auto",
+    "auto",
+  ])
   expect(modelSelectorGroups([cmcc, jiutian])).toEqual([
+    { id: "auto", name: "Auto", icon: "brand", models: [cmcc] },
     { id: "jiutian", name: "九天", icon: "jiutian", models: [jiutian] },
-    { id: "other", name: "其他", icon: "synthetic", models: [cmcc] },
   ])
 })
 

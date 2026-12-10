@@ -41,7 +41,7 @@
 
   .brand-header,
   .experience {
-    width: 1040px;
+    width: 1080px;
     margin-inline: auto;
   }
 
@@ -78,6 +78,11 @@
     grid-template-columns: 250px minmax(0, 1fr);
     gap: 55px;
     height: 680px;
+    padding: 12px 24px;
+    border: 1px solid var(--lens-border);
+    border-radius: 18px;
+    background: var(--lens-surface);
+    box-shadow: var(--lens-shadow);
   }
 
   .scan-column {
@@ -89,9 +94,11 @@
 
   .scan-kicker, .stage-intro h2 {
     margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
     font-size: 18px;
     line-height: 26px;
-    font-weight: 500;
+    font-weight: 650;
+    color: #173047;
   }
 
   .scan-title {
@@ -172,7 +179,7 @@
   .phone {
     position: absolute;
     z-index: 2;
-    top: 119px;
+    top: 100px;
     left: 50%;
     transform: translateX(-50%);
     width: 285px;

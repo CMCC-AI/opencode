@@ -5,7 +5,7 @@ import { filter, firstBy, flat, groupBy, mapValues, pipe, uniqueBy, values } fro
 import { createSimpleContext } from "@opencode-ai/ui/context"
 import { useProviders } from "@/hooks/use-providers"
 import { Persist, persisted } from "@/utils/persist"
-import { CMCC_BAILIAN_PROVIDERS, CMCC_DEFAULT_MODEL_IDS } from "./model-defaults"
+import { CMCC_BAILIAN_PROVIDERS, CMCC_DEFAULT_MODEL_IDS, CMCC_HIDDEN_TIER_MODEL_IDS } from "./model-defaults"
 export { CMCC_DEFAULT_MODEL_IDS } from "./model-defaults"
 
 export type ModelKey = { providerID: string; modelID: string }
@@ -134,6 +134,8 @@ export const { use: useModels, provider: ModelsProvider } = createSimpleContext(
     }
 
     const visible = (model: ModelKey) => {
+      // Hidden CMCC gateway tiers collapse into the single "Auto" entry and never show.
+      if (CMCC_HIDDEN_TIER_MODEL_IDS.has(model.modelID.toLowerCase())) return false
       const key = modelKey(model)
       const state = visibility().get(key)
       if (state === "hide") return false
