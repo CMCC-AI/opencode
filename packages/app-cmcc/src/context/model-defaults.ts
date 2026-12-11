@@ -1,6 +1,6 @@
 export const CMCC_BAILIAN_PROVIDERS = ["alibaba-cn", "alibaba"]
 
-export const CMCC_PREFERRED_MODEL = { providerID: "cmcc", modelID: "cmcc/flash" }
+export const CMCC_PREFERRED_MODEL = { providerID: "cmcc", modelID: "cmcc/auto" }
 
 export const CMCC_DEFAULT_MODEL_IDS = [
   "qwen3.8-max",
@@ -27,12 +27,12 @@ export const CMCC_GATEWAY_MODEL_IDS = [
   "moonshotai/kimi-k2.7-code-highspeed",
   "moonshotai/kimi-k2.6",
   "jiutian/jt236b",
-  "z-ai/glm-5.3",
+  "deepseek/deepseek-v4.1-flash",
 ]
 
 // The CMCC gateway tier aliases collapse into a single "Auto" entry in the UI:
-// only cmcc/flash (named "Auto" in the provider config) is exposed to users.
-export const CMCC_HIDDEN_TIER_MODEL_IDS = new Set(["cmcc/max", "cmcc/plus"])
+// only cmcc/auto is exposed to users; legacy tiers stay hidden if an old gateway still serves them.
+export const CMCC_HIDDEN_TIER_MODEL_IDS = new Set(["cmcc/max", "cmcc/plus", "cmcc/flash"])
 
 const CMCC_MODEL_ALLOWLIST = new Set(
   ["glm-5.2", ...CMCC_DEFAULT_MODEL_IDS, ...CMCC_GATEWAY_MODEL_IDS].map((id) => id.toLowerCase()),

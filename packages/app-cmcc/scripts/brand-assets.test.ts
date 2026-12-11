@@ -27,11 +27,12 @@ describe("MobileAI brand assets", () => {
     })
 
   test("application entrypoints share the public artwork", async () => {
+    // Entry pages render the shared brand bar; the component serves the public artwork.
     for (const file of ["src/components/session/session-new-design-view.tsx", "src/pages/cmcc-deeplens.tsx"])
-      expect(await readFile(new URL(file, root), "utf8")).toContain('src="/brand/logo.svg"')
-    const layout = await readFile(new URL("src/pages/layout-new.tsx", root), "utf8")
-    expect(layout).toContain('src="/brand/mobileai-horizontal.svg"')
-    expect(layout).not.toContain("jiutian-sidebar-logo.optimized.webp")
+      expect(await readFile(new URL(file, root), "utf8")).toContain("CmccPageBrandBar")
+    expect(await readFile(new URL("src/components/cmcc-page-brand-bar.tsx", root), "utf8")).toContain(
+      'src="/brand/mobileai-horizontal.svg"',
+    )
     const index = await readFile(new URL("index.html", root), "utf8")
     expect(index).toContain('rel="icon" type="image/svg+xml" href="/brand/logo.svg"')
     expect(index).toContain('src="/brand/startup-loading.svg"')
@@ -43,11 +44,11 @@ describe("MobileAI brand assets", () => {
   test("static pages use the same SVG without retaining a cached old logo module", async () => {
     const landing = await readFile(new URL("public/landing/index.html", root), "utf8")
     expect(landing).toContain('rel="icon" type="image/svg+xml" href="/brand/logo.svg"')
-    expect(landing).toContain("index-8nu-FAeN.js?v=mobileai-201e9a073762")
-    const script = await readFile(new URL("public/landing/assets/index-8nu-FAeN.js", root), "utf8")
-    expect(script).toContain('const Bn="/brand/logo.svg"')
+    expect(landing).toContain("index-D2DseWP1.js?v=mobileai-201e9a073762")
+    const script = await readFile(new URL("public/landing/assets/index-D2DseWP1.js", root), "utf8")
+    expect(script).toContain('"/brand/logo.svg"')
     expect(script).not.toContain("jiutian-logo-color-DUfDrg8o.webp")
-    expect(script).toContain('style="object-fit:contain" alt="九天智能"')
+    expect(script).toContain('alt:"九天智能"')
     const introduction = await readFile(new URL("public/product-intro/index.html", root), "utf8")
     expect(introduction).toContain('class="brand-mark" src="/brand/logo.svg"')
     expect(introduction).not.toContain('src="assets/jiutian-logo.png"')

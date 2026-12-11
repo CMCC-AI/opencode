@@ -134,18 +134,17 @@ node "$SKILL_DIR/scripts/validate-run.mjs" <WS>                            # 最
 
 ## 搜索工具约定（WorkBuddy 环境）
 
-原 OpenCode 版依赖 `search_bocha_*` MCP；在 WorkBuddy 环境中统一替换为：
+原 OpenCode 版依赖 `search_bocha_*` MCP；现统一收敛为 `search` 入口下的 `di_web_search` 工具（服务端内部路由搜索引擎，失败自动回退）：
 
-| 原工具 | WorkBuddy 替代 |
+| 原工具 | 现统一工具 |
 |--------|---------------|
-| `search_bocha_bocha_search` / `search_tencent_tencent_search` / `search_doubao_doubao_search` | `WebSearch`（中文首选） |
+| `search_bocha_bocha_search` / `search_tencent_tencent_search` / `search_doubao_doubao_search` / `search_so360_search` 等 | `search_di_web_search`（引擎路由与回退在服务端完成，无需关心具体引擎） |
 | `webfetch` | `WebFetch`（按需核验原文） |
 | 内置 `websearch` | `WebSearch`（英文/国际/学术） |
 
-- `engine` 字段在元数据中如实记录 `websearch` 或 `webfetch`
+- `engine` 字段在元数据中如实记录实际调用的工具名（如 `search_di_web_search`；旧工具名经服务端别名路由时如实记录旧名）
 - 并行约束（wave 背压）保留：搜索每组最多 3 个、WebFetch 每组最多 2 个
 - 同一查询同一引擎只调一次；URL 抓取失败不重试，连续两次失败切换来源
-- 若环境提供博查/腾讯/豆包等搜索 MCP connector，`di-web-researcher` 可优先使用，`engine` 字段如实记录
 
 ## 编码与质量铁律
 

@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "cmcc/cmcc/flash",
+  "model": "cmcc/cmcc/auto",
   "disabled_providers": [
     "alibaba",
     "zai",
@@ -20,25 +20,7 @@
         "baseURL": "http://49.232.238.110:20281/router/v1"
       },
       "models": {
-        "cmcc/max": {
-          "name": "CMCC Max",
-          "tool_call": true,
-          "attachment": true,
-          "modalities": {
-            "input": ["text", "image"],
-            "output": ["text"]
-          }
-        },
-        "cmcc/plus": {
-          "name": "CMCC Plus",
-          "tool_call": true,
-          "attachment": true,
-          "modalities": {
-            "input": ["text", "image"],
-            "output": ["text"]
-          }
-        },
-        "cmcc/flash": {
+        "cmcc/auto": {
           "name": "Auto",
           "tool_call": true,
           "attachment": true,
@@ -105,9 +87,14 @@
           "name": "Jiutian-236B",
           "tool_call": true
         },
-        "z-ai/glm-5.3": {
-          "name": "GLM-5.3",
-          "tool_call": true
+        "deepseek/deepseek-v4.1-flash": {
+          "name": "DeepSeek V4.1 Flash",
+          "tool_call": true,
+          "attachment": true,
+          "modalities": {
+            "input": ["text", "image"],
+            "output": ["text"]
+          }
         }
       }
     }

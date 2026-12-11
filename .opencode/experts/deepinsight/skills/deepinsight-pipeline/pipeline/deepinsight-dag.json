@@ -121,9 +121,7 @@
       "agent": "di-web-researcher",
       "condition": "external_or_planned_hybrid_web",
       "third_layer_tools": [
-        "search_bocha_*",
-        "search_tencent_*",
-        "search_doubao_*",
+        "search_*",
         "websearch",
         "webfetch"
       ],
