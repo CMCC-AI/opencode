@@ -99,11 +99,9 @@ test("groups Jiutian separately and CMCC gateway tiers under Auto", () => {
   const cmcc = { ...model("jiutian-cmcc", "cmcc-flash"), name: "CMCC Flash" }
   expect(modelSelectorCategory(model("jiutian-cmcc", "jt236b")).id).toBe("jiutian")
   expect(modelSelectorCategory({ ...model("gateway", "deployment-1"), name: "Jiutian-236B" }).id).toBe("jiutian")
-  expect(["cmcc/max", "cmcc/plus", "cmcc/flash"].map((id) => modelSelectorCategory(model("cmcc", id)).id)).toEqual([
-    "auto",
-    "auto",
-    "auto",
-  ])
+  expect(
+    ["cmcc/max", "cmcc/plus", "cmcc/flash", "cmcc/auto"].map((id) => modelSelectorCategory(model("cmcc", id)).id),
+  ).toEqual(["auto", "auto", "auto", "auto"])
   expect(modelSelectorGroups([cmcc, jiutian])).toEqual([
     { id: "auto", name: "Auto", icon: "brand", models: [cmcc] },
     { id: "jiutian", name: "九天", icon: "jiutian", models: [jiutian] },

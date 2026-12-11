@@ -87,9 +87,14 @@
           "name": "Jiutian-236B",
           "tool_call": true
         },
-        "z-ai/glm-5.3": {
-          "name": "GLM-5.3",
-          "tool_call": true
+        "deepseek/deepseek-v4.1-flash": {
+          "name": "DeepSeek V4.1 Flash",
+          "tool_call": true,
+          "attachment": true,
+          "modalities": {
+            "input": ["text", "image"],
+            "output": ["text"]
+          }
         }
       }
     }
