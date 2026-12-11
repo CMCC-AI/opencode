@@ -57,11 +57,7 @@ options:
 - 11/1-12/31：最新是当年三季报
 
 ### 第 2 步：并行搜索与质控
-- 搜索按降级链执行，前一个失败（报错 / 限流 / 返回空）立即换下一个，严禁卡死在单一工具上：
-  1. 腾讯搜索 `tencent_search`（传 query）
-  2. 博查搜索 `bocha_search`（传 query）
-  3. 豆包搜索 `doubao_search`（传 query）
-  4. 内置 `WebSearch`（最后兜底；财务数据页优先东方财富）
+- 联网搜索统一调用 `di_web_search`（传 query；搜索引擎路由与失败回退由服务端完成，无需手动降级）；`di_web_search` 整体不可用时用内置 `WebSearch` 兜底（财务数据页优先东方财富）
 - WebFetch 抓取正文，每条数据带来源 URL
 - 数值冲突时保留多个来源并标注
 
