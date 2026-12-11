@@ -143,6 +143,30 @@ async function expectCompactCards(page: Page) {
   ).toBe(true)
 }
 
+for (const width of [1440, 390]) {
+  test(`case catalog keeps the brand bar in place while scrolling at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 700 })
+    await prepare(page)
+    const catalog = page.locator('[data-page="cmcc-cases"]')
+    const brand = catalog.getByRole("img", { name: "移动智能 MobileAI", exact: true })
+    const search = catalog.getByRole("searchbox")
+    const categories = catalog.getByRole("navigation", { name: "案例分类" })
+    const firstCard = catalog.locator("[data-case-card]").first()
+    await expect(brand).toBeInViewport()
+    await expect(search).toBeInViewport()
+    await expect(categories).toBeInViewport()
+    const initial = await brand.boundingBox()
+    await firstCard.hover()
+    await page.mouse.wheel(0, 640)
+    await expect(firstCard).not.toBeInViewport()
+    await expect(search).not.toBeInViewport()
+    await expect(categories).not.toBeInViewport()
+    await expect(brand).toBeInViewport()
+    expect((await brand.boundingBox())?.y).toBe(initial?.y)
+    await page.screenshot({ path: info.outputPath("case-catalog-scrolled.png") })
+  })
+}
+
 for (const width of [1440, 1280, 768, 767, 390]) {
   test(`science four-card group aligns with deep research at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 1000 })
@@ -184,7 +208,7 @@ for (const width of [1440, 1280, 768, 767, 390]) {
     if (width === 1440) {
       expect(a[0].width).toBeCloseTo(450, 0)
       expect(a[0].height).toBeCloseTo(89, 0)
-      await catalog.evaluate((element) => { element.scrollTop = 0 })
+      await catalog.locator("[data-case-catalog-scroll]").evaluate((element) => { element.scrollTop = 0 })
       await page.screenshot({ path: info.outputPath("case-catalog-reference.png") })
     }
     await science.scrollIntoViewIfNeeded()

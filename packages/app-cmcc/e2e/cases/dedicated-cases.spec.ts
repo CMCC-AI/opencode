@@ -461,6 +461,7 @@ test("case HTML renders local Markdown and formulas while downloading original b
   const toc = report.locator(".layout > nav#toc.toc")
   await expect(toc).toHaveCount(1)
   await expect(toc).toBeHidden()
+  await expect(page.locator('[data-session-workspace="expert"]')).toHaveCSS("width", "640px")
   const handle = page.getByRole("separator", { name: "调整工作区宽度", exact: true })
   const bounds = (await handle.boundingBox())!
   const x = bounds.x + bounds.width / 2

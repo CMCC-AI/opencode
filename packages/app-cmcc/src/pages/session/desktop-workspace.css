@@ -4,9 +4,10 @@
   --workspace-accent: #1764fa;
   --workspace-min-width: min(320px, 40%);
   --workspace-max-width: max(var(--workspace-min-width), min(70%, calc(100% - var(--workspace-min-width) - 20px)));
+  --workspace-default-width: min(535px, 49%);
   position: relative;
   box-sizing: border-box;
-  width: clamp(var(--workspace-min-width), var(--workspace-panel-width, min(535px, 49%)), var(--workspace-max-width));
+  width: clamp(var(--workspace-min-width), var(--workspace-panel-width, var(--workspace-default-width)), var(--workspace-max-width));
   min-width: 0;
   height: auto;
   margin: 8px 8px 8px 12px;
@@ -16,6 +17,10 @@
   border-radius: 16px;
   background: #fff;
   box-shadow: 0 3px 5px rgb(0 0 0 / 10%);
+}
+
+[data-session-workspace="expert"] {
+  --workspace-default-width: min(640px, 55%);
 }
 
 [data-session-workspace]:has(> [data-workspace-resizer]:is([data-dragging], :focus-visible)) {

@@ -265,6 +265,9 @@ for (const legacy of [false, true])
         dom: await page.locator("*").count(),
       }),
     )
+    const flow = page.locator("[data-workspace-flow]")
+    await expect(flow.getByRole("heading", { name: "分析流程：", exact: true })).toHaveCSS("background-image", "none")
+    await expect(flow.locator("div > span")).toHaveCSS("background-image", /linear-gradient\(/)
     await page.screenshot({ path: testInfo.outputPath(`mstock-session-${legacy}.png`), fullPage: true })
     await page.getByRole("button", { name: "文件", exact: true }).click()
     for (const filename of state.data.filenames)

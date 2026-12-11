@@ -48,11 +48,11 @@ export function MstockTeamTab() {
         }
         progress={
           <>
-            <section class="flex items-center gap-3 border-y border-[#e2e7f0] bg-[#fbfcff] px-4 py-3">
-              <span class="text-[12px] text-[#4563a5]">分析流程：</span>
-              <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e7ebf4]">
+            <section class="flex shrink-0 items-center gap-3 border-y border-[#e2e7f0] bg-[#fbfcff] px-4 py-2.5">
+              <h3 class="m-0 shrink-0 text-[12px] font-semibold leading-5 text-[#4563a5]">分析流程：</h3>
+              <div class="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[#e7ebf4]">
                 <span
-                  class="block h-full bg-[#5878c8] transition-[width]"
+                  class="block h-full rounded-full bg-[#5878c8] transition-[width]"
                   style={{ width: `${context.progressPercent()}%` }}
                 />
               </div>

@@ -253,6 +253,14 @@ for (const repeated of [false, true])
     await page.getByRole("button", { name: "可视化报告", exact: true }).click()
     await expect(page.getByRole("button", { name: "35-report.pdf", exact: true })).toBeVisible()
     await expect(page.frameLocator('iframe[title="30-report.html"]').getByText("深度研究 HTML 报告")).toBeVisible()
+    const workspace = page.locator('[data-session-workspace="expert"]')
+    await expect
+      .poll(() =>
+        workspace.evaluate((panel) =>
+          Math.abs(panel.getBoundingClientRect().width - Math.min(640, panel.parentElement!.clientWidth * 0.55)),
+        ),
+      )
+      .toBeLessThan(1)
     await page.reload()
     await expect(page.getByRole("button", { name: "分析团队", exact: true })).toBeVisible()
     await page.getByRole("button", { name: "隐藏左栏", exact: true }).click()

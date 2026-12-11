@@ -265,124 +265,128 @@ export function CmccCasesRoute() {
 
   return (
     <Show when={state.maintenance && canManageCases()} fallback={
-    <main class="relative size-full overflow-x-hidden overflow-y-auto bg-[var(--cmcc-home-background)]" data-page="cmcc-cases"
+    <main class="relative flex size-full min-h-0 flex-col overflow-hidden bg-[var(--cmcc-home-background)]" data-page="cmcc-cases"
       onKeyDown={(event) => { if (event.key === "Escape" && state.opening) cancelOpening() }}>
-      <CmccPageBrandBar />
-      <div class="case-catalog">
-        <header class="relative z-30">
-          <h1 class="case-catalog-title">精选案例</h1>
-          <p class="case-catalog-intro">
-            沉淀真实研究成果，快速查看 Deep Research 与 AI+产业洞察的完整交付
-          </p>
-          <div class="case-catalog-toolbar">
-            <Show when={canManageCases()}><button type="button" hidden class="h-9 shrink-0 rounded-[6px] border border-[#d1d9ef] bg-white px-3 text-[13px] text-[#48546b]" onClick={() => { cancelOpening(); setState("maintenance", true) }}>案例维护</button></Show>
-            <label class="case-catalog-search">
-              <input
-                type="search"
-                value={state.searchInput}
-                class="min-w-0 flex-1 bg-transparent text-[14px] text-[#333b4e] outline-none placeholder:text-[#85878b]"
-                placeholder="搜索案例行业或研究主题"
-                onInput={(event) => setState("searchInput", event.currentTarget.value)}
-              />
-              <Icon name="magnifying-glass" class="size-5 shrink-0 text-[#33373d]" />
-            </label>
-            <button
-              type="button"
-              aria-label="筛选案例"
-              aria-expanded={state.filterOpen}
-              class="case-catalog-filter"
-              data-active={state.filterOpen || state.sort !== "latest" || state.from || state.to ? "" : undefined}
-              onClick={() => { cancelOpening(); setState("filterOpen", !state.filterOpen) }}
-            >
-              <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                <path d="M3 4h14l-5 7v8l-4-2v-6L3 4zM15 13h6m-6 4h6m-6 4h6" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </button>
-            <Show when={state.filterOpen}>
-              <div class="case-catalog-filter-popover">
-                <label class="block text-[12px] font-medium text-[#59657e]">排序方式</label>
-                <div class="mt-2 grid grid-cols-2 gap-2">
-                  <FilterChoice selected={state.sort === "latest"} label="最新发布" onClick={() => setState("sort", "latest")} />
-                  <FilterChoice selected={state.sort === "oldest"} label="最早发布" onClick={() => setState("sort", "oldest")} />
-                </div>
-                <label class="mt-4 block text-[12px] font-medium text-[#59657e]">发布日期</label>
-                <div class="mt-2 grid grid-cols-2 gap-2">
-                  <input
-                    type="date"
-                    value={state.from}
-                    class="h-9 min-w-0 rounded-[6px] border border-[#dce3ef] px-2 text-[12px] text-[#48546d] outline-none focus:border-[#88a8ee]"
-                    onChange={(event) => setState("from", event.currentTarget.value)}
-                  />
-                  <input
-                    type="date"
-                    value={state.to}
-                    class="h-9 min-w-0 rounded-[6px] border border-[#dce3ef] px-2 text-[12px] text-[#48546d] outline-none focus:border-[#88a8ee]"
-                    onChange={(event) => setState("to", event.currentTarget.value)}
-                  />
-                </div>
-                <div class="mt-4 flex justify-end gap-2">
-                  <button type="button" class="h-8 px-3 text-[12px] text-[#74809a]" onClick={clearFilters}>重置</button>
-                  <button type="button" class="h-8 rounded-[6px] bg-[#edf3ff] px-3 text-[12px] font-medium text-[#3474e8]" onClick={() => setState("filterOpen", false)}>完成</button>
-                </div>
-              </div>
-            </Show>
-          </div>
-          <nav class="case-catalog-tabs" aria-label="案例分类">
-            <CategoryButton label="全部" selected={state.category === "all"} onClick={() => setState("category", "all")} />
-            <For each={caseCategories.filter((category) => hasCategoryCases(category.code))}>
-              {(category) => (
-                <CategoryButton
-                  label={category.label}
-                  selected={state.category === category.code}
-                  onClick={() => setState("category", category.code)}
+      <header class="shrink-0">
+        <CmccPageBrandBar />
+      </header>
+      <div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto" data-case-catalog-scroll>
+        <div class="case-catalog">
+          <header class="relative z-30">
+            <h1 class="case-catalog-title">精选案例</h1>
+            <p class="case-catalog-intro">
+              沉淀真实研究成果，快速查看 Deep Research 与 AI+产业洞察的完整交付
+            </p>
+            <div class="case-catalog-toolbar">
+              <Show when={canManageCases()}><button type="button" hidden class="h-9 shrink-0 rounded-[6px] border border-[#d1d9ef] bg-white px-3 text-[13px] text-[#48546b]" onClick={() => { cancelOpening(); setState("maintenance", true) }}>案例维护</button></Show>
+              <label class="case-catalog-search">
+                <input
+                  type="search"
+                  value={state.searchInput}
+                  class="min-w-0 flex-1 bg-transparent text-[14px] text-[#333b4e] outline-none placeholder:text-[#85878b]"
+                  placeholder="搜索案例行业或研究主题"
+                  onInput={(event) => setState("searchInput", event.currentTarget.value)}
                 />
-              )}
-            </For>
-          </nav>
-        </header>
-
-        <Show when={state.loading}>
-          <CaseSkeletons />
-        </Show>
-        <Show when={!state.loading && state.error}>
-          <div class="py-24 text-center">
-            <p class="text-[14px] text-[#8a93a7]">案例加载失败：{state.error}</p>
-            <button type="button" class="mt-4 h-9 rounded-[6px] bg-[#edf3ff] px-4 text-[13px] text-[#3573e6]" onClick={reload}>重新加载</button>
-          </div>
-        </Show>
-        <Show when={!state.loading && !state.error && !hasCases()}>
-          <div class="py-24 text-center text-[14px] text-[#929aae]">暂无符合条件的案例</div>
-        </Show>
-        <Show when={!state.loading && !state.error && hasCases()}>
-          <Show when={!filtered()} fallback={
-            <section class="case-catalog-grid case-catalog-results">
-              <For each={state.items}>
-                {(item) => (
-                  <CaseCard
-                    item={item}
-                    onClick={() => void openCase(item)}
-                    opening={openingFor(cmccCaseKey(item))}
-                    onCancel={cancelOpening}
-                    onDelete={canDeleteCases() ? () => requestDelete(item) : undefined}
+                <Icon name="magnifying-glass" class="size-5 shrink-0 text-[#33373d]" />
+              </label>
+              <button
+                type="button"
+                aria-label="筛选案例"
+                aria-expanded={state.filterOpen}
+                class="case-catalog-filter"
+                data-active={state.filterOpen || state.sort !== "latest" || state.from || state.to ? "" : undefined}
+                onClick={() => { cancelOpening(); setState("filterOpen", !state.filterOpen) }}
+              >
+                <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                  <path d="M3 4h14l-5 7v8l-4-2v-6L3 4zM15 13h6m-6 4h6m-6 4h6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+              <Show when={state.filterOpen}>
+                <div class="case-catalog-filter-popover">
+                  <label class="block text-[12px] font-medium text-[#59657e]">排序方式</label>
+                  <div class="mt-2 grid grid-cols-2 gap-2">
+                    <FilterChoice selected={state.sort === "latest"} label="最新发布" onClick={() => setState("sort", "latest")} />
+                    <FilterChoice selected={state.sort === "oldest"} label="最早发布" onClick={() => setState("sort", "oldest")} />
+                  </div>
+                  <label class="mt-4 block text-[12px] font-medium text-[#59657e]">发布日期</label>
+                  <div class="mt-2 grid grid-cols-2 gap-2">
+                    <input
+                      type="date"
+                      value={state.from}
+                      class="h-9 min-w-0 rounded-[6px] border border-[#dce3ef] px-2 text-[12px] text-[#48546d] outline-none focus:border-[#88a8ee]"
+                      onChange={(event) => setState("from", event.currentTarget.value)}
+                    />
+                    <input
+                      type="date"
+                      value={state.to}
+                      class="h-9 min-w-0 rounded-[6px] border border-[#dce3ef] px-2 text-[12px] text-[#48546d] outline-none focus:border-[#88a8ee]"
+                      onChange={(event) => setState("to", event.currentTarget.value)}
+                    />
+                  </div>
+                  <div class="mt-4 flex justify-end gap-2">
+                    <button type="button" class="h-8 px-3 text-[12px] text-[#74809a]" onClick={clearFilters}>重置</button>
+                    <button type="button" class="h-8 rounded-[6px] bg-[#edf3ff] px-3 text-[12px] font-medium text-[#3474e8]" onClick={() => setState("filterOpen", false)}>完成</button>
+                  </div>
+                </div>
+              </Show>
+            </div>
+            <nav class="case-catalog-tabs" aria-label="案例分类">
+              <CategoryButton label="全部" selected={state.category === "all"} onClick={() => setState("category", "all")} />
+              <For each={caseCategories.filter((category) => hasCategoryCases(category.code))}>
+                {(category) => (
+                  <CategoryButton
+                    label={category.label}
+                    selected={state.category === category.code}
+                    onClick={() => setState("category", category.code)}
                   />
                 )}
               </For>
-            </section>
-          }>
-            <OverviewGroups
-              groups={state.overview}
-              open={(item) => void openCase(item)}
-              opening={openingFor}
-              cancelOpening={cancelOpening}
-              viewMore={(category) => setState("category", category)}
-              remove={canDeleteCases() ? requestDelete : undefined}
-            />
+            </nav>
+          </header>
+
+          <Show when={state.loading}>
+            <CaseSkeletons />
           </Show>
-          <div ref={(element) => { sentinel = element; observer?.observe(element) }} class="h-px" />
-          <Show when={state.loadingMore}>
-            <p class="py-6 text-center text-[12px] text-[#9aa3b5]">正在加载更多案例...</p>
+          <Show when={!state.loading && state.error}>
+            <div class="py-24 text-center">
+              <p class="text-[14px] text-[#8a93a7]">案例加载失败：{state.error}</p>
+              <button type="button" class="mt-4 h-9 rounded-[6px] bg-[#edf3ff] px-4 text-[13px] text-[#3573e6]" onClick={reload}>重新加载</button>
+            </div>
           </Show>
-        </Show>
+          <Show when={!state.loading && !state.error && !hasCases()}>
+            <div class="py-24 text-center text-[14px] text-[#929aae]">暂无符合条件的案例</div>
+          </Show>
+          <Show when={!state.loading && !state.error && hasCases()}>
+            <Show when={!filtered()} fallback={
+              <section class="case-catalog-grid case-catalog-results">
+                <For each={state.items}>
+                  {(item) => (
+                    <CaseCard
+                      item={item}
+                      onClick={() => void openCase(item)}
+                      opening={openingFor(cmccCaseKey(item))}
+                      onCancel={cancelOpening}
+                      onDelete={canDeleteCases() ? () => requestDelete(item) : undefined}
+                    />
+                  )}
+                </For>
+              </section>
+            }>
+              <OverviewGroups
+                groups={state.overview}
+                open={(item) => void openCase(item)}
+                opening={openingFor}
+                cancelOpening={cancelOpening}
+                viewMore={(category) => setState("category", category)}
+                remove={canDeleteCases() ? requestDelete : undefined}
+              />
+            </Show>
+            <div ref={(element) => { sentinel = element; observer?.observe(element) }} class="h-px" />
+            <Show when={state.loadingMore}>
+              <p class="py-6 text-center text-[12px] text-[#9aa3b5]">正在加载更多案例...</p>
+            </Show>
+          </Show>
+        </div>
       </div>
       <CaseDeleteDialog
         value={state.deleteCase}
