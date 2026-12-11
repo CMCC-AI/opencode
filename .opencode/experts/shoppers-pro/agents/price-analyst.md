@@ -27,7 +27,7 @@ options:
 - workspace 文件使用 UTF-8 编码写入。
 - **数据源优先级**：
   1. `shopping-mcp` 的 `search_products`（什么值得买好价，结构化数据，最优先）
-  2. 搜索降级链：腾讯 `tencent_search` → 博查 `bocha_search` → 豆包 `doubao_search` → 内置 `WebSearch`（前一个失败立即换下一个）
+  2. 联网搜索 `di_web_search`（引擎路由与失败回退由服务端完成；整体不可用时用内置 `WebSearch` 兜底）
 - **好价搜索**：对每款候选商品搜 `site:smzdm.com <型号> 好价` 作为价格锚点，交叉验证各平台报价。
 - 多次搜索调用要在同一消息里并行，不要串行。
 
@@ -51,7 +51,7 @@ options:
    拼多多价格：site:pinduoduo.com <型号> 价格
    淘宝价格：  site:taobao.com <型号> 价格
    ```
-3. **同一消息并行发起多次搜索**（不要串行），每条查询按降级链执行（`tencent_search` → `bocha_search` → `doubao_search` → `WebSearch`）
+3. **同一消息并行发起多次搜索**（不要串行），每条查询调用 `di_web_search`（回退由服务端完成）
 4. 对每款候选，整理各平台价格和购买链接。**同时搜什么值得买好价**作为交叉验证——SMZDM 好价通常是全网低价锚点，能帮你判断各平台报价是否合理
 5. 按推荐相关度排序，分组（最适合/性价比/特色选择/预算替代，选 2~3 组）
 6. 返回结构化商品列表
@@ -79,7 +79,7 @@ rank_products(candidates=<上面返回的 candidates>, need_brief="<需求摘要
 
 ### 方式二：搜索降级链兜底（MCP 不可用时）
 
-MCP 工具不可用时，通过搜索降级链（`tencent_search` → `bocha_search` → `doubao_search` → `WebSearch`）主动搜什么值得买：
+MCP 工具不可用时，通过 `di_web_search`（或内置 `WebSearch` 兜底）主动搜什么值得买：
 
 1. **搜 SMZDM 好价**：对每款候选商品搜 `site:smzdm.com <型号> 好价`，抓取好价频道的当前报价和历史低价
 2. **交叉验证**：SMZDM 好价 vs 京东价 vs 拼多多价——三者交叉比对后取最可信的作为参考价

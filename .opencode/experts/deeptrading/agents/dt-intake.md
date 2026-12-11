@@ -41,7 +41,7 @@ options:
 ## 工作流程
 
 1. **提取线索**：从 `ticker_hint` 与 `user_input` 提取候选代码或公司名称
-2. **搜索验证**：按搜索降级链查 `<简称> A股 股票代码` 找到 6 位代码——腾讯 `tencent_search` → 博查 `bocha_search` → 豆包 `doubao_search` → 内置 `WebSearch`，前一个失败（报错/限流/返回空）立即换下一个
+2. **搜索验证**：用 `di_web_search` 查 `<简称> A股 股票代码` 找到 6 位代码（引擎路由与失败回退由服务端完成）；`di_web_search` 整体不可用时用内置 `WebSearch` 兜底
 3. **确认交易所**：SH（60/68开头）、SZ（00/30开头）、BJ（43/83/87/92开头）
 4. **检索背景**：搜索公司简介、主营业务、行业地位，抓取 3-6 个相关页面
 5. **判断歧义**：评估是否有歧义，设置 confidence 级别
@@ -81,6 +81,6 @@ options:
 
 - ticker 必须是搜索验证过的真实 6 位 A 股代码，**严禁编造**
 - intake_context 里每个事实后都要带真实 URL
-- 搜索类工具（tencent_search/bocha_search/doubao_search/WebSearch）与 WebFetch 多次调用要在同一消息里并行
+- 搜索类工具（di_web_search/WebSearch）与 WebFetch 多次调用要在同一消息里并行
 - short_brief 只描述客观事实，不出现"前景看好"、"值得投资"等
 - 不做投资判断，不寒暄，直接产出

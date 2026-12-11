@@ -19,6 +19,7 @@ permission:
   websearch: allow
   webfetch: allow
   web-search_*: allow
+  search_*: allow
   question: allow
 ---
 

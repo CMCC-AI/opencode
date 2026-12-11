@@ -136,7 +136,7 @@ const validateWebExecution = async (relativePaths, round) => {
   if (metadata.source_schema_version !== 2 || !Array.isArray(metadata.verified_sources)) {
     throw new Error('网络研究元数据必须使用 source_schema_version=2 和 verified_sources 统一来源协议');
   }
-  const allowedEngines = new Set(['search_bocha_bocha_search', 'search_tencent_tencent_search', 'search_doubao_doubao_search', 'websearch']);
+  const allowedEngines = (engine) => engine === 'websearch' || engine.startsWith('search_');
   const seenUrls = new Set();
   const admittedSources = new Map();
   const queryRuns = new Map(summary.query_runs.map((run) => [run.query, run]));
@@ -157,7 +157,7 @@ const validateWebExecution = async (relativePaths, round) => {
     if (source.verification_status === 'verified_original' && source.evidence_scope !== 'full_claim_support') throw new Error(`原页核验来源缺少 full_claim_support：${title}`);
     if (source.verification_status === 'search_payload_admitted' && (source.evidence_scope !== 'contextual_only' || String(source.admission_reason || '').trim().length < 8)) throw new Error(`搜索结果直用来源缺少 contextual_only 或明确准入理由：${title}`);
     if (!queryRuns.has(query)) throw new Error(`正式来源的 query 未登记在 query_runs：${title}`);
-    if (!allowedEngines.has(engine) || !queryRuns.get(query).engines_used.includes(engine)) throw new Error(`正式来源的 engine 与实际查询记录不一致：${title}`);
+    if (!allowedEngines(engine) || !queryRuns.get(query).engines_used.includes(engine)) throw new Error(`正式来源的 engine 与实际查询记录不一致：${title}`);
     if (source.verification_status === 'verified_original' && !queryRuns.get(query).fetch_runs.some((item) => item.url === url && item.status === 'verified')) throw new Error(`原页核验来源没有对应的成功 webfetch 记录：${title}`);
     admittedSources.set(url, source);
   }

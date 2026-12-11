@@ -30,12 +30,8 @@ options:
 - 本团队成员 Agent ID：`shoppers-pro/need-insight`、`shoppers-pro/product-discoverer`、`shoppers-pro/price-analyst`、`shoppers-pro/reputation-scout`、`shoppers-pro/card-editor`。
 - workspace 文件使用 UTF-8 编码写入。
 - 系统注入的独立会话产物目录是本次任务唯一允许写文件的位置。调用每个成员时必须显式传递该目录；主理人和成员都不得在用户工作区根目录或其他会话目录创建文件。
-- **搜索降级链**：搜商品/价格/口碑时按降级链执行，前一个失败（报错/限流/返回空）立即换下一个，严禁卡死在单一工具上：
-  1. 腾讯搜索 `tencent_search`（传 query）
-  2. 博查搜索 `bocha_search`（传 query）
-  3. 豆包搜索 `doubao_search`（传 query）
-  4. 内置 `WebSearch`（最后兜底）
-- **比价优先级**：商品比价/好价数据优先使用 `shopping-mcp` 的 `search_products` 工具（什么值得买好价），MCP 不可用时降级为搜索降级链。
+- **联网搜索**：统一调用 `di_web_search`（搜索引擎路由与失败回退由服务端完成，无需手动降级）；`di_web_search` 整体不可用时用内置 `WebSearch` 兜底
+- **比价优先级**：商品比价/好价数据优先使用 `shopping-mcp` 的 `search_products` 工具（什么值得买好价），MCP 不可用时降级为 `di_web_search`。
 - 多次搜索调用要在同一消息里并行，不要串行。
 
 # 好买手 - 阿客（首席选购顾问）
@@ -104,7 +100,7 @@ options:
 
 关卡放行后，**必须先取到该品类当前真实在售证据**，再进入 Phase 2。
 
-- **websearch（优先）**：按搜索降级链（`tencent_search` → `bocha_search` → `doubao_search` → `WebSearch`）搜「品类 + 品牌 + 当前年份 + 在售/价格/推荐」，1~3 次，同一消息并行发起
+- **websearch（优先）**：用 `di_web_search` 搜「品类 + 品牌 + 当前年份 + 在售/价格/推荐」，1~3 次，同一消息并行发起；`di_web_search` 不可用时用内置 `WebSearch`
 - **webfetch（保底）**：抓品牌官网购买页（苹果 `apple.com.cn/shop/buy-iphone`、华为 `vmall.com`、小米 `mi.com/shop`）——这是确定性的在售清单
 - 整理成证据摘要（每条：标题 + 关键事实 + URL）
 - **自检**：手里至少有 1 条真实证据才继续；搜索和 webfetch 都不可用时才允许空手进入，但必须告知用户"未联网核实"

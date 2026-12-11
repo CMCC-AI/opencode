@@ -20,12 +20,7 @@ const cleanInline = (value) => String(value || '').replace(/[\r\n]+/g, ' ').repl
 const siteFromUrl = (url) => {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
 };
-const supportedEngines = new Set([
-  'search_bocha_bocha_search',
-  'search_tencent_tencent_search',
-  'search_doubao_doubao_search',
-  'websearch',
-]);
+const supportedEngines = (engine) => engine === 'websearch' || engine.startsWith('search_');
 const assertVerifiedSource = (source, fileName) => {
   const url = cleanInline(source?.url);
   const title = cleanInline(source?.title);
@@ -38,7 +33,7 @@ const assertVerifiedSource = (source, fileName) => {
   if (!site) throw new Error(`${fileName} 的来源 ${url} 缺少发布机构或站点`);
   if (excerpt.length < 20) throw new Error(`${fileName} 的来源 ${url} 缺少可核验的内容摘录`);
   if (!query) throw new Error(`${fileName} 的来源 ${url} 缺少原始查询`);
-  if (!supportedEngines.has(engine)) throw new Error(`${fileName} 的来源 ${url} 使用了未登记搜索引擎：${engine || '(empty)'}`);
+  if (!supportedEngines(engine)) throw new Error(`${fileName} 的来源 ${url} 使用了未登记搜索引擎：${engine || '(empty)'}`);
   if (!['verified_original', 'search_payload_admitted'].includes(source.verification_status)) throw new Error(`${fileName} 的来源 ${url} 缺少合法证据层级`);
   if (source.verification_status === 'verified_original' && source.evidence_scope !== 'full_claim_support') throw new Error(`${fileName} 的原页核验来源 ${url} 缺少 full_claim_support`);
   if (source.verification_status === 'search_payload_admitted' && (source.evidence_scope !== 'contextual_only' || cleanInline(source.admission_reason).length < 8)) {

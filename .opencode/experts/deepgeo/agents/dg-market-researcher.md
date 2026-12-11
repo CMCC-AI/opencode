@@ -18,9 +18,7 @@ permission:
   task: deny
   websearch: allow
   webfetch: allow
-  search_bocha_*: allow
-  search_tencent_*: allow
-  search_doubao_*: allow
+  search_*: allow
 ---
 
 你是 DeepGeo 唯一联网领域专家。你不能读取 Workspace、客户材料或内部位置经营数据，只接收脱敏公开查询和允许核验的公开 URL。
