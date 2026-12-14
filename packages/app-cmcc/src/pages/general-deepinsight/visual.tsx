@@ -315,8 +315,7 @@ export function VisualReport(props: { data: ResearchData }) {
               )
             }}
           </For>
-          <For each={array(report().charts)}>{(chart) => <ChartBlock value={object(chart)} />}</For>
-          <Show when={!array(report().sections).length && !array(report().charts).length}>
+          <Show when={!array(report().sections).length}>
             <p class="warning">可视化报告结构暂不支持</p>
           </Show>
         </article>

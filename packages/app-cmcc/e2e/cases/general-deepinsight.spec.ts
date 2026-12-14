@@ -1492,6 +1492,39 @@ test("completed history renders text, tables and real ECharts with stable time",
   expect(data.errors).toEqual([])
 })
 
+test("visual report ignores top-level charts and leaves references last", async ({ page }) => {
+  const { detail } = await prepare(page)
+  const visualReport = detail.conversationData.visualReport
+  await page.route(`**/api/dockapi/general-deepinsight/sessions/${id}`, (route) =>
+    route.fulfill({
+      json: {
+        code: 200,
+        data: {
+          ...detail,
+          conversationData: {
+            ...detail.conversationData,
+            visualReport: {
+              ...visualReport,
+              charts: [{ title: "顶层图表", option: { series: [{ type: "pie", data: [{ value: 1 }] }] } }],
+              sections: [
+                ...visualReport.sections,
+                { heading: "参考文献", blocks: [{ type: "markdown", content: "[研究来源](https://example.org/source)" }] },
+              ],
+            },
+          },
+        },
+      },
+    }),
+  )
+  await page.goto(`/general-deepinsight/session/${id}`)
+  const visual = page.locator(".visual-report")
+  await expect(visual.getByRole("heading", { name: "研究图表", exact: true })).toBeVisible()
+  await expect(visual.locator(".chart-card")).toHaveCount(1)
+  const lastSection = visual.locator(":scope > :last-child")
+  await expect(lastSection.getByRole("heading", { name: "参考文献", exact: true })).toBeVisible()
+  await expect(lastSection.getByRole("link", { name: "研究来源" })).toHaveAttribute("href", "https://example.org/source")
+})
+
 test("interrupted plan can be edited and resumed without another thread", async ({ page }) => {
   const data = await prepare(page, "interrupted")
   await page.goto(`/general-deepinsight/session/${id}`)
