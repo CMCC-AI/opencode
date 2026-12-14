@@ -49,7 +49,6 @@ export function DeepInsightSnapshotWorkbenchProvider(
       stats: {
         ...source.stats,
         uniqueSearchUrlCount: 0,
-        elapsedMs: statsOverride()?.elapsedMs ?? source.stats.elapsedMs,
       },
     }
   })

@@ -21,6 +21,7 @@ import {
   resolveAgentSessions,
 } from "./session-adapter"
 import { calculateElapsedMs, sumSessionTokens } from "./statistics"
+import { caseStatsOverride } from "@/pages/cases/case-stats-overrides"
 
 export type CaseSnapshotWorkbenchResult = {
   workbench: AgentWorkbench
@@ -105,7 +106,10 @@ export function buildCaseSnapshotWorkbench(input: {
       nestedAgentSessions,
       nestedAgentSessionsLoading: false,
       stats: {
-        elapsedMs: calculateElapsedMs({ root, transcripts: selectedTranscripts, running: false, now: Date.now() }),
+        // Per-case frontend overrides (case-stats-overrides) win over the snapshot-derived elapsed time.
+        elapsedMs:
+          caseStatsOverride(input.snapshot.caseCode)?.elapsedMs ??
+          calculateElapsedMs({ root, transcripts: selectedTranscripts, running: false, now: Date.now() }),
         tokenCount: sumSessionTokens(selectedTranscripts.map((item) => item.session)),
         uniqueSearchUrlCount: input.uniqueSearchUrlCount ?? 0,
         expertCount: input.members.length,

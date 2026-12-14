@@ -38,6 +38,29 @@ describe("case snapshot workbench", () => {
     expect(snapshot.sessions[0].session.time.updated).toBe(3 * day)
   })
 
+  test("per-case stats override wins over the snapshot-derived elapsed time", () => {
+    const snapshot: DockApiCaseSnapshot = {
+      schemaVersion: 1,
+      caseCode: "c66bcd38-69c0-4474-a351-1729c5952ac1",
+      capturedAt: "2026-10-20T00:00:00Z",
+      rootSessionId: "root",
+      query: "研究",
+      agentType: "test-agent",
+      rootAgent: "team/lead",
+      artifacts: [],
+      sessions: [
+        sessionEntry({
+          id: "root",
+          agent: "team/lead",
+          created: 0,
+          messages: [userMessage("root-user", "root", "研究", 0), assistantMessage("first", "root", "报告", 100, 60_000)],
+        }),
+      ],
+    }
+    const result = buildCaseSnapshotWorkbench({ snapshot, members: [], roles: {}, selectedAgentId: "overview" })
+    expect(result.workbench.stats.elapsedMs).toBe(4_472_000) // 1小时14分钟32秒
+  })
+
   test("builds agent nodes, nested sessions, reports and artifact ownership from a case snapshot", () => {
     const snapshot: DockApiCaseSnapshot = {
       schemaVersion: 1,
