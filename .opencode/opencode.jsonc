@@ -86,8 +86,12 @@
           "name": "Jiutian-236B",
           "tool_call": true
         },
-        "deepseek/deepseek-v4.1-flash": {
-          "name": "DeepSeek V4.1 Flash",
+        "jiutian/jt300b": {
+          "name": "Jiutian-300B",
+          "tool_call": true
+        },
+        "deepseek/deepseek-flash": {
+          "name": "DeepSeek Flash",
           "tool_call": true,
           "attachment": true,
           "modalities": {

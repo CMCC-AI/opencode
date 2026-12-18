@@ -27,7 +27,8 @@ export const CMCC_GATEWAY_MODEL_IDS = [
   "moonshotai/kimi-k2.7-code-highspeed",
   "moonshotai/kimi-k2.6",
   "jiutian/jt236b",
-  "deepseek/deepseek-v4.1-flash",
+  "deepseek/deepseek-flash",
+  "jiutian/jt300b",
 ]
 
 // The CMCC gateway tier aliases collapse into a single "Auto" entry in the UI:
